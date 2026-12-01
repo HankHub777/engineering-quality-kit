@@ -55,7 +55,9 @@ jobs:
       - name: Tool versions
         run: |
           python --version; ruff --version; pytest --version; mypy --version
-          node --version; npm --version; tsc --version; markdownlint-cli2 --help | head -1
+          node --version; npm --version; tsc --version
+          # --help exits 2 by design; with pipefail that would fail this step.
+          { markdownlint-cli2 --help || true; } | head -1
 
       # "A skip is not a pass": a tool missing on the runner must not silently skip its
       # acceptance test. Enforced on required jobs only (symlink/signal tests skip on Windows).
