@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import configparser
 import json
+import sys
 from fnmatch import fnmatch
 from pathlib import Path
 
@@ -11,10 +12,10 @@ from . import profiles as profiles_mod
 from . import util
 from .util import git_state, resolve_tool, walk_files
 
-try:  # Python 3.11+
+if sys.version_info >= (3, 11):  # a version check (not try/except) so mypy on 3.9 accepts it
     import tomllib
-except ModuleNotFoundError:  # pragma: no cover - 3.9/3.10 fallback
-    tomllib = None  # type: ignore[assignment]
+else:  # pragma: no cover - 3.9/3.10 fallback
+    tomllib = None
 
 
 def _toml(path: Path) -> dict:
