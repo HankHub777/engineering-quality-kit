@@ -128,6 +128,14 @@ def run_check(
                 except OSError:
                     p.kill()
             else:
+                # No process groups: /T ends the tree (npm.cmd -> node), whose children
+                # otherwise keep the pipe open and the output is lost.
+                try:
+                    subprocess.run(
+                        ["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, timeout=10, check=False
+                    )
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
                 p.kill()
 
         try:
