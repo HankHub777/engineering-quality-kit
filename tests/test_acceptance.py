@@ -307,7 +307,7 @@ class Timeout(AcceptanceBase):
         self.assertFalse(alive, "child process of a timed-out check is still running")
 
 
-def kill_quietly(pid: int, sig: int = signal.SIGKILL) -> None:
+def kill_quietly(pid: int, sig: int = getattr(signal, "SIGKILL", signal.SIGTERM)) -> None:  # no SIGKILL on Windows
     try:
         os.kill(pid, sig)
     except (ProcessLookupError, PermissionError):
