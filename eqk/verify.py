@@ -8,6 +8,7 @@ import re
 import secrets
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -122,7 +123,7 @@ def run_check(
         )
 
         def kill_group() -> None:
-            if posix:
+            if sys.platform != "win32":  # sys.platform, not os.name: mypy narrows on it
                 try:
                     os.killpg(p.pid, signal.SIGKILL)
                 except OSError:

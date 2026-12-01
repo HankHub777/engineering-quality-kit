@@ -358,7 +358,7 @@ class Interrupt(AcceptanceBase):
 
     def test_sigint_kills_tool_process_group(self) -> None:
         need("npm", "node")
-        if os.name != "posix":
+        if sys.platform == "win32":  # sys.platform so mypy on Windows skips the POSIX-only body
             self.skipTest("needs POSIX process groups and signals")
         hang = "require('fs').writeFileSync('child.pid', String(process.pid)); setTimeout(() => {}, 60000)"
         pkg = json.loads((self.root / "package.json").read_text())

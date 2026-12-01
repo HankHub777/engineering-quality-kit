@@ -446,6 +446,8 @@ class RunCheckProcesses(TempRepo):
         return json.loads(p.stdout), time.monotonic() - started
 
     def test_setsid_descendant_holding_pipe_does_not_hang(self) -> None:
+        if sys.platform == "win32":  # also skipped in setUp; this tells mypy on Windows
+            self.skipTest("needs POSIX fork/setsid/signals")
         pidfile = self.base / "orphan.pid"
 
         def cleanup() -> None:
