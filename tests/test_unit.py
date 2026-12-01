@@ -325,6 +325,13 @@ class DetectWarnings(TempRepo):
     def test_no_warnings_key_is_empty_list(self) -> None:
         self.assertEqual(inspection.detect(self.root)["warnings"], [])
 
+    def test_without_tomllib_pyproject_is_reported_as_unvalidated(self) -> None:
+        """ci-3: on Python < 3.11 the header-scan fallback cannot tell a broken pyproject.toml."""
+        (self.root / "pyproject.toml").write_text("[tool.ruff\n")
+        with mock.patch.object(inspection, "tomllib", None):
+            info = inspection.detect(self.root)
+        self.assertTrue(any("pyproject.toml" in w and "not validated" in w for w in info["warnings"]), info["warnings"])
+
 
 class FileScanCap(TempRepo):
     def test_truncated_scan_warns_and_reaches_report(self) -> None:
