@@ -13,7 +13,7 @@ jobs:
   test:
     name: ${{ matrix.os }} / py${{ matrix.python }}
     runs-on: ${{ matrix.os }}
-    # Windows is a documented gap (N-5): informational only.
+    # Windows passes but stays informational (not a required check) until the owner decides.
     continue-on-error: ${{ matrix.informational }}
     strategy:
       fail-fast: false

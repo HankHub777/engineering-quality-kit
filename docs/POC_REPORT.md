@@ -103,11 +103,11 @@ defect before the code was changed.
 push to `main`: the full suite (a required job fails on any skipped test), `ruff check`,
 `ruff format --check`, `mypy`, the self-check and markdownlint.
 
-| Job | Required | Result at `b7f5325` (run 46564251866) |
+| Job | Required | Result at `feb53fa` (run 46567381347) |
 |---|---|---|
-| `macos-latest` (macos-26-arm64) / Python 3.12.10 | yes | ✅ 61 tests OK, 0 skipped; all checks clean |
-| `macos-latest` (macos-26-arm64) / Python 3.9.13 | yes | ✅ 61 tests OK, 0 skipped; all checks clean (pytest 8.4.2, mypy 1.19.1) |
-| `windows-latest` / Python 3.12 | no (informational) | ❌ 6 failures, 3 skips (see below) |
+| `macos-latest` (macos-26-arm64) / Python 3.12.10 | yes | ✅ 62 tests OK, 0 skipped; all checks clean |
+| `macos-latest` (macos-26-arm64) / Python 3.9.13 | yes | ✅ 62 tests OK, 0 skipped; all checks clean (pytest 8.4.2, mypy 1.19.1) |
+| `windows-latest` (windows-2025-vs2026) / Python 3.12.10 | no (informational) | ✅ 62 tests OK, 3 skipped (POSIX signals / process groups); all checks clean |
 
 Python 3.9 is now **verified on macOS**: pytest 9.2.0 and mypy 2.4.1 do not support 3.9, so
 that job uses pytest 8.4.2 and mypy 1.19.1. Linux jobs were removed at the owner's request.
@@ -121,28 +121,28 @@ Defects the first CI runs found and fixed:
 | ci-3 | Python 3.9 | without `tomllib`, a broken `pyproject.toml` gave no warning (the fallback had never run) | warn that the file was not validated; test forces the fallback |
 | ci-4 | Windows | `signal.SIGKILL` read at import: the acceptance module did not load | fall back to `SIGTERM` |
 | ci-5 | Python 3.9 | mypy 1.19.1 rejected `import tomllib` in `try/except` | `sys.version_info` check |
+| ci-6 | Windows | mypy (Windows stubs) rejected `os.killpg` / `signal.SIGKILL`; it narrows on `sys.platform`, not `os.name` | `sys.platform` guards; checked with `mypy --platform win32/linux/darwin` |
+| W-1 | Windows | `verify` exited 5 whenever a check failed or a tool was missing: piped stdout is cp1252, which has no `✗`, so `render()` raised `UnicodeEncodeError` | stdout replaces unencodable characters; reproduced on macOS with `PYTHONIOENCODING=cp1252` (`NonUtf8Console`) |
+| W-2 | Windows | a timed-out check lost all output: only `npm.cmd` was killed, node kept the pipe open, and Windows' `TimeoutExpired` carries no output | `taskkill /F /T` ends the tree (closes N-5); `Timeout` passes on Windows |
+| W-2 (test) | Windows | `os.kill(pid, 0)` is not a liveness probe on Windows (it terminates the process, or raises `WinError 87`) | `pid_alive()` uses `tasklist` on Windows |
 
-Open on Windows (informational job; not fixed):
-
-- **W-1**: `verify` exits 5 (internal error) on Windows whenever a check fails or a tool is
-  missing (`AC2` ×2, `AC3`, `AC7`, `DocsProfile`); the passing path (`AC1`) works. The
-  tests do not print eqk's stderr, so the cause is not yet known.
-- **W-2**: `Timeout` loses the output written before the timeout (`exit=None`, no
-  `started`); consistent with N-5 (only the direct child is killed on Windows).
+Acceptance tests now print eqk's stderr whenever it exits 5, so an internal error shows its
+traceback in CI logs.
 
 ## Not verified (honest gaps)
 
 - Linux: not in CI (removed at the owner's request for now). Ubuntu 3.12 passed once on
   an intermediate CI run (`ubuntu-latest`, run 46563135207), which is not a standing check.
-- Windows: an informational CI job runs, and fails: see "CI for eqk itself" (W-1, W-2).
-  Repo-venv lookup includes `Scripts/` but is untested.
+- Windows: the CI job passes but is informational, not required. Repo-venv lookup
+  includes `Scripts/` but is untested; Ctrl+C handling on Windows is untested.
 - Python 3.10 and 3.11 (CI runs 3.9 and 3.12 only).
 - Real-world repos: only the 4 bundled examples. No monorepo, no repo with both
   Python and TS, no repo with broken/partial config.
 - `ts.lint` (ESLint) and `docs.vale` executed paths — only their `not_applicable` paths ran.
-- Timeout and interrupt handling are tested on POSIX only (macOS; Linux once) (`npm test`, a forking Python
-  script, SIGINT, SIGKILL); Windows only kills the direct child (no process-group kill).
-- Symlink refusal (N-2) is tested on macOS; Windows without symlink privilege skips it.
+- Timeout handling is tested on macOS and Windows (`npm test`); the forking-script, SIGINT
+  and SIGKILL cases are POSIX-only and skip on Windows.
+- Symlink refusal (N-2) is tested on macOS and on the Windows runner (which has symlink
+  privilege); a Windows machine without that privilege skips it.
 - The Agent Skill's behavioural cases ([evals/cases.json](../skills/quality-adoption/evals/cases.json))
   have **not** been run against an agent; only the skill's format is tested.
 - Redaction is pattern-based; it is a safety net, not a guarantee.

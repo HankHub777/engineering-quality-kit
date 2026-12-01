@@ -20,11 +20,12 @@
   `"eslintConfig"` key in `package.json` is not detected (so `ts.lint` stays
   `not_applicable`).
 - **Python 3.9/3.10 TOML fallback** (no `tomllib`) only recognises `[tool.ruff]`-style
-  table headers; dotted keys such as `tool.ruff.line-length = 100` are missed.
+  table headers; dotted keys such as `tool.ruff.line-length = 100` are missed, and the file
+  is not validated (eqk warns that it was not).
 - Skill evals are written, not executed.
-- **Windows timeout kill reaches only the direct child.** On POSIX a timed-out (or
-  interrupted) check's whole process group is killed; on Windows only the process eqk
-  started is killed, so processes it started (e.g. node under `npm test`) can keep running.
+- **Windows process handling.** A timed-out check's whole process tree is ended with
+  `taskkill /F /T` (tested on CI). Ctrl+C on Windows uses the same kill but is untested,
+  and Windows has no equivalent of the POSIX "killed by a signal → unknown" rule.
 - **Undoing an adoption with `git reset` leaves run outputs behind.** eqk's ignored run
   outputs (`.quality/evidence|reports|cache`) stay on disk; a later `apply` treats them as
   pre-existing and `revert` then keeps them (this fails toward keeping data). Remove them
@@ -45,7 +46,6 @@ framework, auto merge/deploy, auto-install of tools.
 | Docs profile: Vale + glossary, STE-inspired rules | A team has delivery / operations docs that caused real errors |
 | Property-based (Hypothesis / fast-check) and contract / data-quality checks | A specific repo has a bug class these would have caught |
 | Biome for TS repos without ESLint | Repeated requests to add TS lint to new repos |
-| Windows process-tree kill on timeout (`CREATE_NEW_PROCESS_GROUP` + `taskkill /T /F`) | A Windows CI runner exists |
 | A/B evaluation of rules | ≥ 3 repos with history of eqk reports to compare |
 
 ## P2 candidates — start conditions
