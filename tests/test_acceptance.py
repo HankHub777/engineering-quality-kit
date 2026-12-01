@@ -41,7 +41,10 @@ def eqk(root: Path, *args: str, env: dict | None = None) -> subprocess.Completed
     e = dict(os.environ if env is None else env)
     e["PYTHONPATH"] = str(KIT)
     e["PYTHONDONTWRITEBYTECODE"] = "1"
-    return subprocess.run([sys.executable, "-m", "eqk", *args, str(root)], capture_output=True, text=True, env=e)
+    r = subprocess.run([sys.executable, "-m", "eqk", *args, str(root)], capture_output=True, text=True, env=e)
+    if r.returncode == 5:  # an eqk bug: show its traceback, or CI logs only say "5 != 1"
+        sys.stderr.write(f"\n--- eqk {' '.join(args)} exited 5; stderr:\n{r.stderr}\n")
+    return r
 
 
 def git(root: Path, *args: str) -> str:
