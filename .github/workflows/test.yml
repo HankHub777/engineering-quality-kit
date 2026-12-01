@@ -17,12 +17,11 @@ jobs:
     continue-on-error: ${{ matrix.informational }}
     strategy:
       fail-fast: false
-      # ubuntu-latest (26.04) has no Python 3.9 build in actions/setup-python, so the
-      # Linux 3.9 job pins ubuntu-24.04, the newest image that still has one.
+      # Linux jobs removed at the owner's request (not needed for now). To restore them:
+      # ubuntu-latest / 3.12, and ubuntu-24.04 / 3.9 (ubuntu-latest, 26.04, has no 3.9
+      # build in actions/setup-python).
       matrix:
         include:
-          - {os: ubuntu-latest, python: "3.12", informational: false}
-          - {os: ubuntu-24.04, python: "3.9", informational: false}
           - {os: macos-latest, python: "3.12", informational: false}
           - {os: macos-latest, python: "3.9", informational: false}
           - os: windows-latest
