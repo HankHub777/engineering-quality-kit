@@ -195,6 +195,24 @@ class AC2ExistingPythonProject(AcceptanceBase):
         self.assertEqual(check(rep, "py.lint")["result_status"], "pass")
 
 
+class NonUtf8Console(AcceptanceBase):
+    """W-1: a console that cannot encode the report's symbols (Windows cp1252) is not an eqk bug."""
+
+    example = "python-existing"
+
+    def test_failing_verify_on_cp1252_stdout_exits_1(self) -> None:
+        need("ruff", "pytest")
+        eqk(self.root, "apply", "--profile", "minimal", "--yes")
+        mod = self.root / "inventory/stock.py"
+        mod.write_text("import os\n" + mod.read_text())
+        env = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONPATH=str(KIT), PYTHONDONTWRITEBYTECODE="1")
+        cmd = [sys.executable, "-m", "eqk", "verify", str(self.root)]
+        r = subprocess.run(cmd, capture_output=True, encoding="cp1252", errors="strict", env=env)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("py.lint", r.stdout)
+        self.assertEqual(latest_report(self.root)["overall"]["status"], "fail")
+
+
 class AC3TypeScriptProject(AcceptanceBase):
     """AC-3/AC-5: TypeScript project adopts eqk; an injected type error is caught."""
 

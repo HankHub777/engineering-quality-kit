@@ -8,6 +8,7 @@ Exit codes: 0 ok/pass · 1 quality gate failed · 2 incomplete (some gate has no
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import sys
 import traceback
@@ -65,6 +66,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("profiles", help="list profiles")
 
     a = ap.parse_args(argv)
+    # A console that cannot encode a symbol (Windows cp1252: no "✗") must not turn a
+    # quality result into an internal error; the JSON report on disk is always UTF-8.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="replace")
     try:
         if a.cmd == "profiles":
             for pid in profiles_mod.list_ids():
