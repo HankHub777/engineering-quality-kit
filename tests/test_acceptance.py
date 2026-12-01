@@ -315,32 +315,37 @@ class Timeout(AcceptanceBase):
         self.assertNotIn("b'", log)
         self.assertIn("started", log)
         pid = int((self.root / "child.pid").read_text())
-        alive = True
-        for _ in range(20):
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
-                alive = False
-                break
-            time.sleep(0.1)
-        if alive:
-            os.kill(pid, 9)
-        self.assertFalse(alive, "child process of a timed-out check is still running")
+        dead = wait_dead(pid)
+        if not dead:
+            kill_quietly(pid)
+        self.assertTrue(dead, "child process of a timed-out check is still running")
 
 
 def kill_quietly(pid: int, sig: int = getattr(signal, "SIGKILL", signal.SIGTERM)) -> None:  # no SIGKILL on Windows
     try:
         os.kill(pid, sig)
-    except (ProcessLookupError, PermissionError):
+    except OSError:  # already gone (Windows: WinError 87)
         pass
+
+
+def pid_alive(pid: int) -> bool:
+    """os.kill(pid, 0) is a liveness probe on POSIX only; on Windows it terminates the process."""
+    if os.name == "nt":
+        out = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"], capture_output=True, text=True
+        ).stdout
+        return f'"{pid}"' in out
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
 
 
 def wait_dead(pid: int, seconds: float = 2.0) -> bool:
     end = time.monotonic() + seconds
     while time.monotonic() < end:
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
+        if not pid_alive(pid):
             return True
         time.sleep(0.1)
     return False
