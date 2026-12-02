@@ -46,10 +46,6 @@ def walk_files(root: Path) -> list[str]:
     return out
 
 
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def _find_in(name: str, dirs: list[str]) -> str | None:
     """Absolute path of program `name` in one of `dirs`, and nowhere else.
 

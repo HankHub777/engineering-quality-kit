@@ -283,7 +283,8 @@ class ApplyPartialFailure(TempRepo):
             res = adoption.apply(self.root, pid)
             for item in res["manifest"]["created"]:
                 seen.add(item["path"])
-                self.assertEqual(item["sha256"], adoption.sha256_file(self.root / item["path"]), (pid, item))
+                written = (self.root / item["path"]).read_bytes()
+                self.assertEqual(item["sha256"], hashlib.sha256(written).hexdigest(), (pid, item))
             self.assertTrue(adoption.revert(self.root)["complete"])
         self.assertTrue({".quality/eqk.json", ".quality/.gitignore", "ruff.toml", ".markdownlint.jsonc"} <= seen, seen)
 

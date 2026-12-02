@@ -18,7 +18,7 @@ from pathlib import Path
 from . import __version__
 from . import profiles as profiles_mod
 from .inspection import detect
-from .util import UsageError, resolve_tool, sha256_file
+from .util import UsageError, resolve_tool
 
 QUALITY_DIR = ".quality"
 MANIFEST = f"{QUALITY_DIR}/applied.json"
@@ -242,6 +242,18 @@ def _has_incomplete_entry(mpath: Path) -> bool:
         return False
 
 
+def _is_as_written(data: bytes, digest: str, complete: bool, expected: str | None) -> bool:
+    """Is this what apply wrote? git's core.autocrlf may have turned LF into CRLF since."""
+    for d in (data, data.replace(b"\r\n", b"\n")):
+        if complete and hashlib.sha256(d).hexdigest() == digest:
+            return True
+        # A failed apply: eqk created the file exclusively; if it holds only a prefix of what
+        # eqk meant to write, nobody has added anything since.
+        if not complete and expected is not None and expected.encode("utf-8").startswith(d):
+            return True
+    return False
+
+
 def revert(root: Path, force: bool = False) -> dict:
     mpath = root / MANIFEST
     if not mpath.is_file():
@@ -279,19 +291,11 @@ def revert(root: Path, force: bool = False) -> dict:
             continue
         if not p.exists():
             continue
-        if not complete:
-            # A failed apply: eqk created it exclusively; if it holds only a prefix of what eqk
-            # meant to write, nobody has added anything since.
-            if not (isinstance(expected, str) and expected.encode("utf-8").startswith(p.read_bytes())) and not force:
-                kept.append(
-                    {
-                        "path": rel,
-                        "reason": "partially written by a failed apply and changed since; use --force to remove",
-                    }
-                )
-                continue
-        elif sha256_file(p) != digest and not force:
-            kept.append({"path": rel, "reason": "edited since apply; keeping it (use --force to remove)"})
+        if not force and not _is_as_written(p.read_bytes(), digest, complete, expected):
+            reason = "edited since apply; keeping it (use --force to remove)"
+            if not complete:
+                reason = "partially written by a failed apply and changed since; use --force to remove"
+            kept.append({"path": rel, "reason": reason})
             continue
         p.unlink()
         removed.append(rel)
