@@ -14,3 +14,8 @@
 - Self-check: `python -m eqk verify --profile python-data --out /tmp/eqk-self .`
 - After changing behaviour, regenerate evidence: `scripts/poc_evidence.sh`, and
   update `docs/POC_REPORT.md` with what changed.
+- **Python support policy.** eqk supports every CPython version that is still maintained
+  upstream (see devguide.python.org/versions). When a version reaches end of life, the next
+  eqk release drops it: raise `requires-python`, the `__main__` check, ruff `target-version`
+  and the CI matrix together. CI always tests the oldest supported version, the owner's
+  reference version (currently 3.13), and the newest released version.
