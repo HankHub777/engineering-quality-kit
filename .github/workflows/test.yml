@@ -76,7 +76,12 @@ jobs:
           mypy eqk tests
 
       - name: Self-check
-        run: python -m eqk verify --profile python-data --out "$RUNNER_TEMP/self" .
+        run: |
+          python -m eqk verify --profile python-data --out "$RUNNER_TEMP/self" . || {
+            code=$?
+            tail -n 120 "$RUNNER_TEMP"/self/evidence/*/*.log  # the report shows only a summary
+            exit $code
+          }
 
       - name: Markdown lint
         run: markdownlint-cli2 "**/*.md" "#node_modules"

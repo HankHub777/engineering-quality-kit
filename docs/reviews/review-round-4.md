@@ -4,6 +4,7 @@
 |---|---|---|---|
 | 1 | Python version policy and CI matrix | `chore/python-policy`, PR #6 | merged `0e581ff` |
 | 2 | G-1, G-2, R-11, F-1, F-2 | `fix/review-round-4`, PR #7 | open |
+| 2b | G-5, G-6 (owner: "fix them first") | `fix/untrusted-repo` | open |
 | 3 | Windows round | `fix/windows` | not started |
 | 4 | Skill eval cases | `docs/skill-evals` | not started |
 
@@ -118,7 +119,7 @@ partway"; revert restores the tree.
   revert`" would be wrong. apply then says "nothing was created" (or lists files to remove by
   hand) and exits 4. Two older tests expected the raw `OSError` and now expect `UsageError`.
 
-### Open findings (not fixed, both reproduced on macOS)
+### Open findings at the end of step 2 (fixed in step 2b below)
 
 - **G-5** (medium): `eqk inspect` runs the command in a repo's `.git/config` `core.fsmonitor`,
   because `git status` does. Reproduced: a marker file was created by the configured script.
@@ -214,4 +215,133 @@ def _write_atomic(path: Path, text: str) -> None:
             left = ", ".join(c["path"] for c in created)
             state = f"remove these files by hand: {left}" if left else "nothing was created"
             raise UsageError(f"could not write {MANIFEST}: {e}; {state}") from e
+```
+
+## Step 2b — untrusted repositories (G-5, G-6)
+
+Owner decision: fix both before the Windows round.
+
+### Step 2b: G-5, git runs nothing the repository names
+
+Every route below ran a marker command during the read-only `eqk inspect` (tests written
+first, all 6 failed), and none does now:
+
+| Route | Survives `git clone`? | Turned off by |
+|---|---|---|
+| `core.fsmonitor` | no | `-c core.fsmonitor=false` |
+| filter drivers (`clean`, `process`) | no | the repo's own drivers are emptied for `git status` |
+| the same inside a submodule | no | each submodule is checked with its own config |
+| `post-index-change` hook, because `git status` **rewrote the index** | no | `GIT_OPTIONAL_LOCKS=0`, `core.hooksPath` |
+| lazy fetch of a partial clone (`remote.*.uploadpack`) | no | `GIT_NO_LAZY_FETCH=1`, `GIT_ALLOW_PROTOCOL=none` |
+| a bare repository made of ordinary tracked files, when that folder is inspected | **yes** | `-c safe.bareRepository=explicit` |
+
+Also changed: if `git status` fails, the tree is now reported as dirty. Before, a failure
+counted as `dirty: false`, a claim without evidence.
+
+### Step 2b: G-6, imports from the current directory
+
+Without the fix, `python -m eqk inspect .` imported `argparse`, `json`, `traceback`, `fnmatch`,
+`functools` and `re` from the repo. `__main__` now drops the current directory first.
+
+### Step 2b: where the evidence differed
+
+- **G-5** was wider than the finding: six routes, not one, and one of them needs no special
+  `.git/config` from outside.
+- **G-6**: step 2 said eqk starts too late to prevent this. That holds only for the modules
+  Python's `-m` start-up imports itself, and for a folder named `eqk`. Which modules depends on
+  the version: `importlib`, `types` and `warnings` everywhere, plus `functools` on 3.11, which
+  the first CI run showed (run 46834055667, both 3.11 jobs). With `-P` a test plants every standard-library
+  name and `eqk`, and none is imported.
+
+### Step 2b: defects CI found
+
+| ID | Found on | Defect | Fix |
+|---|---|---|---|
+| ci-7 | Python 3.11, both OSes | the G-6 test listed `functools`, which Python 3.11 imports before eqk starts | removed from the list; docs no longer name a fixed set |
+| ci-8 | macOS 3.11 and 3.15, only in the self-check's pytest run | a G-5 test copied a live `.git` folder and `shutil.copytree` failed on it | the test builds the repository directly; fixtures turn off background maintenance; a failed self-check prints its evidence logs |
+
+ci-8 was intermittent and **could not be reproduced locally** (git 2.54, 1,600 copies, 600 of
+them under CPU load; the runner has git 2.56.1). `git commit` does start a detached `git
+maintenance run --auto`, which is the likely cause, but this is not proven.
+
+### Step 2b: open points
+
+- Not covered: git older than 2.38 (no `safe.bareRepository`); see LIMITATIONS.
+- OpenDev Lens needs the same git settings when it opens a repository.
+
+### Step 2b: current code
+
+`eqk/util.py`:
+
+```python
+# The repository being looked at is not trusted, and git runs commands that its own files name.
+# Filter drivers have arbitrary names, so _dirty() turns those off separately.
+_GIT_SAFE = (
+    *("-c", "core.fsmonitor=false"),  # a command run by `git status`
+    *("-c", "core.hooksPath=/dev/null"),
+    *("-c", "safe.bareRepository=explicit"),  # tracked files that form a repository (survives git clone)
+)
+_GIT_SAFE_ENV = {
+    "GIT_OPTIONAL_LOCKS": "0",  # git status must not rewrite the index: eqk inspect is read-only
+    "GIT_NO_LAZY_FETCH": "1",  # a partial clone fetches missing objects with a configurable command
+    "GIT_ALLOW_PROTOCOL": "none",  # the same for git older than 2.45
+}
+
+
+def git(root: Path, *args: str, config: dict[str, str] | None = None) -> tuple[int, str]:
+    """Run git without letting the repository run anything. `config` holds extra overrides."""
+    exe = _git_exe()
+    if exe is None:
+        return 127, ""
+    env = {**os.environ, **_GIT_SAFE_ENV}
+    if config:  # not -c: a filter name may contain "="
+        n = int(env.get("GIT_CONFIG_COUNT") or 0)
+        for key, value in config.items():
+            env[f"GIT_CONFIG_KEY_{n}"], env[f"GIT_CONFIG_VALUE_{n}"] = key, value
+            n += 1
+        env["GIT_CONFIG_COUNT"] = str(n)
+    try:
+        p = subprocess.run(
+            [exe, *_GIT_SAFE, "-C", str(root), *args],
+            capture_output=True,
+            encoding="utf-8",
+            errors="surrogateescape",
+            timeout=30,
+            env=env,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return 127, ""
+    return p.returncode, p.stdout.strip()
+
+
+def _dirty(top: Path) -> bool:
+    """Is the work tree at `top` changed? If git cannot tell, the answer is yes."""
+    code, listing = git(top, "config", "--list", "--show-scope", "--name-only", "-z")
+    if code != 0:
+        return True
+    fields = listing.split("\0")
+    off: dict[str, str] = {}
+    for scope, key in zip(fields[::2], fields[1::2], strict=False):
+        # Only drivers the repository defines; the user's own (e.g. a global git-lfs) keep working.
+        if scope in ("local", "worktree") and key.startswith("filter."):
+            driver = key.rpartition(".")[0]
+            off |= {f"{driver}.clean": "", f"{driver}.process": "", f"{driver}.required": "false"}
+    # Submodules have their own config, so they are checked one by one below, not by this call.
+    code, status = git(top, "status", "--porcelain", "--ignore-submodules=dirty", config=off)
+    if code != 0 or status:
+        return True
+    code, index = git(top, "ls-files", "--stage", "-z")
+    if code != 0:
+        return True
+    links = [top / entry.split("\t", 1)[1] for entry in index.split("\0") if entry.startswith("160000 ")]
+    return any(_dirty(sub) for sub in links if (sub / ".git").exists())
+
+
+def git_state(root: Path) -> dict:
+    code, inside = git(root, "rev-parse", "--is-inside-work-tree")
+    if code != 0 or inside != "true":
+        return {"is_repo": False, "commit": None, "dirty": None}
+    code, head = git(root, "rev-parse", "HEAD")
+    top_code, top = git(root, "rev-parse", "--show-toplevel")
+    return {"is_repo": True, "commit": head if code == 0 else None, "dirty": top_code != 0 or _dirty(Path(top))}
 ```

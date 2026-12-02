@@ -82,20 +82,67 @@ def _git_exe() -> str | None:
     return _find_in("git", _path_dirs())
 
 
-def git(root: Path, *args: str) -> tuple[int, str]:
+# The repository being looked at is not trusted, and git runs commands that its own files name.
+# Filter drivers have arbitrary names, so _dirty() turns those off separately.
+_GIT_SAFE = (
+    *("-c", "core.fsmonitor=false"),  # a command run by `git status`
+    *("-c", "core.hooksPath=/dev/null"),
+    *("-c", "safe.bareRepository=explicit"),  # tracked files that form a repository (survives git clone)
+)
+_GIT_SAFE_ENV = {
+    "GIT_OPTIONAL_LOCKS": "0",  # git status must not rewrite the index: eqk inspect is read-only
+    "GIT_NO_LAZY_FETCH": "1",  # a partial clone fetches missing objects with a configurable command
+    "GIT_ALLOW_PROTOCOL": "none",  # the same for git older than 2.45
+}
+
+
+def git(root: Path, *args: str, config: dict[str, str] | None = None) -> tuple[int, str]:
+    """Run git without letting the repository run anything. `config` holds extra overrides."""
     exe = _git_exe()
     if exe is None:
         return 127, ""
+    env = {**os.environ, **_GIT_SAFE_ENV}
+    if config:  # not -c: a filter name may contain "="
+        n = int(env.get("GIT_CONFIG_COUNT") or 0)
+        for key, value in config.items():
+            env[f"GIT_CONFIG_KEY_{n}"], env[f"GIT_CONFIG_VALUE_{n}"] = key, value
+            n += 1
+        env["GIT_CONFIG_COUNT"] = str(n)
     try:
         p = subprocess.run(
-            [exe, "-C", str(root), *args],
+            [exe, *_GIT_SAFE, "-C", str(root), *args],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="surrogateescape",
             timeout=30,
+            env=env,
         )
     except (OSError, subprocess.TimeoutExpired):
         return 127, ""
     return p.returncode, p.stdout.strip()
+
+
+def _dirty(top: Path) -> bool:
+    """Is the work tree at `top` changed? If git cannot tell, the answer is yes."""
+    code, listing = git(top, "config", "--list", "--show-scope", "--name-only", "-z")
+    if code != 0:
+        return True
+    fields = listing.split("\0")
+    off: dict[str, str] = {}
+    for scope, key in zip(fields[::2], fields[1::2], strict=False):
+        # Only drivers the repository defines; the user's own (e.g. a global git-lfs) keep working.
+        if scope in ("local", "worktree") and key.startswith("filter."):
+            driver = key.rpartition(".")[0]
+            off |= {f"{driver}.clean": "", f"{driver}.process": "", f"{driver}.required": "false"}
+    # Submodules have their own config, so they are checked one by one below, not by this call.
+    code, status = git(top, "status", "--porcelain", "--ignore-submodules=dirty", config=off)
+    if code != 0 or status:
+        return True
+    code, index = git(top, "ls-files", "--stage", "-z")
+    if code != 0:
+        return True
+    links = [top / entry.split("\t", 1)[1] for entry in index.split("\0") if entry.startswith("160000 ")]
+    return any(_dirty(sub) for sub in links if (sub / ".git").exists())
 
 
 def git_state(root: Path) -> dict:
@@ -103,8 +150,8 @@ def git_state(root: Path) -> dict:
     if code != 0 or inside != "true":
         return {"is_repo": False, "commit": None, "dirty": None}
     code, head = git(root, "rev-parse", "HEAD")
-    _, status = git(root, "status", "--porcelain")
-    return {"is_repo": True, "commit": head if code == 0 else None, "dirty": bool(status)}
+    top_code, top = git(root, "rev-parse", "--show-toplevel")
+    return {"is_repo": True, "commit": head if code == 0 else None, "dirty": top_code != 0 or _dirty(Path(top))}
 
 
 def project_id(root: Path) -> str:
