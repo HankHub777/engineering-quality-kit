@@ -23,6 +23,8 @@ test_non_utf8_ini_does_not_crash (tests.test_unit.Detect.test_non_utf8_ini_does_
 test_broken_configs_warn_outside_configs (tests.test_unit.DetectWarnings.test_broken_configs_warn_outside_configs) ... ok
 test_no_warnings_key_is_empty_list (tests.test_unit.DetectWarnings.test_no_warnings_key_is_empty_list) ... ok
 test_truncated_scan_warns_and_reaches_report (tests.test_unit.FileScanCap.test_truncated_scan_warns_and_reaches_report) ... ok
+test_python_m_does_not_import_what_eqk_needs_from_the_repo (tests.test_unit.ImportsFromCurrentDirectory.test_python_m_does_not_import_what_eqk_needs_from_the_repo) ... ok
+test_safe_path_flag_protects_against_every_name (tests.test_unit.ImportsFromCurrentDirectory.test_safe_path_flag_protects_against_every_name) ... ok
 test_not_run_pass_rejected (tests.test_unit.Invariants.test_not_run_pass_rejected) ... ok
 test_not_run_with_verdict_rejected (tests.test_unit.Invariants.test_not_run_with_verdict_rejected) ... ok
 test_ok (tests.test_unit.Invariants.test_ok) ... ok
@@ -90,10 +92,17 @@ test_planted_git_is_not_run (tests.test_acceptance.PlantedExecutables.test_plant
 test_planted_tool_is_not_chosen (tests.test_acceptance.PlantedExecutables.test_planted_tool_is_not_chosen) ... ok
 test_timeout (tests.test_acceptance.Timeout.test_timeout) ... ok
 test_ruff_config_error_is_unknown (tests.test_acceptance.ToolErrorIsNotAVerdict.test_ruff_config_error_is_unknown) ... ok
+test_bare_repository_inside_a_clone (tests.test_acceptance.UntrustedGitData.test_bare_repository_inside_a_clone)
+Unlike .git/config, this one survives `git clone`: the files are ordinary tracked files. ... ok
+test_filter_driver_in_a_submodule (tests.test_acceptance.UntrustedGitData.test_filter_driver_in_a_submodule) ... ok
+test_filter_drivers (tests.test_acceptance.UntrustedGitData.test_filter_drivers) ... ok
+test_fsmonitor (tests.test_acceptance.UntrustedGitData.test_fsmonitor) ... ok
+test_index_hook_and_index_untouched (tests.test_acceptance.UntrustedGitData.test_index_hook_and_index_untouched) ... ok
+test_lazy_fetch_of_a_partial_clone (tests.test_acceptance.UntrustedGitData.test_lazy_fetch_of_a_partial_clone) ... ok
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 81 tests in 28.296s
+Ran 89 tests in 29.999s
 
 OK
 unittest exit=0

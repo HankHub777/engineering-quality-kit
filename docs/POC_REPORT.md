@@ -1,12 +1,12 @@
 # P0 PoC report
 
-Run: 2026-12-02 (after review round 4, step 2; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
+Run: 2026-12-02 (after review round 4, G-5 and G-6; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
 tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 [poc-evidence/environment.txt](poc-evidence/environment.txt).
 
 Reproduce: put the tools on `PATH`, then `scripts/poc_evidence.sh`.
 
-**Result: 81 tests, 81 passed, 0 skipped** ([test-run.txt](poc-evidence/test-run.txt)).
+**Result: 89 tests, 89 passed, 0 skipped** ([test-run.txt](poc-evidence/test-run.txt)).
 
 ## Acceptance criteria
 
@@ -189,7 +189,7 @@ evidence files come from a local macOS run on Python 3.12.10.
 
 ## Defects found by review round 4 and fixed (step 2)
 
-Branch `fix/review-round-4`, one commit per item; details in
+Branches `fix/review-round-4` and `fix/untrusted-repo` (G-5, G-6), one commit per item; details in
 [reviews/review-round-4.md](reviews/review-round-4.md).
 
 | ID | Defect | Reproduced? | Fix | Test |
@@ -199,6 +199,8 @@ Branch `fix/review-round-4`, one commit per item; details in
 | R-11 | Reports were written in place: a reader could see a partial file | by test | temp file in the same directory, `os.replace`, 5 retries on `PermissionError` | `AtomicReports` |
 | F-1 | Apply failing at `open('x')` exited 5, and a second apply said "already applied" | yes | manifest `"failed": true`; `OSError` becomes exit 4; read-only repos handled | `ApplyPartialFailure` |
 | F-2 | Reaping the killed child relied on CPython reference counting | decided | `p.wait(timeout=1)` after the pipes are closed | R-6 guard test |
+| G-5 | `eqk inspect` ran commands named by a repo's own git data (six routes; one survives `git clone`) | yes | git runs with those features off; a failed `git status` counts as dirty | `UntrustedGitData` |
+| G-6 | `python -m eqk` inside a repo imported the repo's `json.py`, `argparse.py`, … | yes | current directory dropped from the import path; docs use `eqk` or `python -P -m eqk` | `ImportsFromCurrentDirectory` |
 
 ## Not verified (honest gaps)
 

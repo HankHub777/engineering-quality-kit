@@ -27,12 +27,19 @@
   outputs (`.quality/evidence|reports|cache`) stay on disk; a later `apply` treats them as
   pre-existing and `revert` then keeps them (this fails toward keeping data). Remove them
   with `git clean -fdX .quality` (capital `-X` removes only ignored files) or by hand.
-- **`inspect` can run code from a repository's `.git/config`.** `git status` runs the command
-  in `core.fsmonitor`. A `git clone` never brings a `.git/config` along, but an unpacked
-  archive or a shared folder can (G-5, found in round 4, not fixed).
-- **`python -m eqk` run inside an untrusted repo can import its files.** Python puts the
-  current directory first on the import path, so a `json.py` in the repo is executed. Use the
-  installed `eqk` command, or `python -P -m eqk` (G-6, found in round 4, not fixed).
+- **`python -m eqk` without `-P` is not safe inside an untrusted repo.** eqk drops the
+  current directory from the import path, but Python imports `importlib`, `types` and
+  `warnings` before eqk starts, and a folder named `eqk` in the repo would win. Use the
+  installed `eqk` command or `python -P -m eqk` (G-6).
+- **Safe git calls need git 2.38 or newer.** Older versions ignore `safe.bareRepository`, so a
+  bare repository hidden in a cloned folder can still name commands when that folder itself is
+  inspected (G-5).
+- **`verify` runs code from the repository by design**: its tests, its tool plugins and the
+  tools in its `.venv` and `node_modules`. Only `inspect` and `plan` are meant to be safe on an
+  untrusted repository.
+- **Repositories with their own git filter drivers can show as dirty.** eqk turns off filters
+  defined in the repo's own config (for example after `git lfs install --local`); the user's
+  global filters keep working.
 - **The tools' Python is not reported.** Without a `.venv` in the repo, eqk runs the
   pytest/mypy found on `PATH`, whose interpreter may differ from the version the repo
   declares (for example `.python-version` 3.13.2). The report shows only the tool version
