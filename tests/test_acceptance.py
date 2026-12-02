@@ -78,6 +78,8 @@ class Repo:
             EXAMPLES / example, self.root, ignore=shutil.ignore_patterns("__pycache__", ".*_cache", "node_modules")
         )
         git(self.root, "init", "-q", "-b", "main")
+        # No background process (`git maintenance run --auto --detach`) after a test's commits.
+        git(self.root, "config", "maintenance.auto", "false")
         git(self.root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "add", "-A")
         git(self.root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "init")
 
@@ -319,6 +321,7 @@ class UntrustedGitData(AcceptanceBase):
         sub = self.root / "sub"
         sub.mkdir()
         git(sub, "init", "-q")
+        git(sub, "config", "maintenance.auto", "false")
         (sub / "a.txt").write_text("a\n")
         (sub / ".gitattributes").write_text("*.txt filter=evil\n")
         self.commit(sub)
@@ -358,7 +361,10 @@ class UntrustedGitData(AcceptanceBase):
     def test_bare_repository_inside_a_clone(self) -> None:
         """Unlike .git/config, this one survives `git clone`: the files are ordinary tracked files."""
         inner = self.root / "inner"
-        shutil.copytree(self.root / ".git", inner)
+        git(self.root, "init", "-q", "--bare", "inner")
+        (inner / "a.txt").write_text("a\n")
+        as_repo = ("--git-dir", str(inner), "--work-tree", str(inner))
+        git(inner, *as_repo, "add", "a.txt")  # git status asks fsmonitor only if there is an index
         git(self.root, "config", "--file", "inner/config", "core.bare", "false")
         git(self.root, "config", "--file", "inner/config", "core.worktree", ".")
         git(self.root, "config", "--file", "inner/config", "core.fsmonitor", self.command)

@@ -253,6 +253,17 @@ Without the fix, `python -m eqk inspect .` imported `argparse`, `json`, `traceba
   the first CI run showed (run 46834055667, both 3.11 jobs). With `-P` a test plants every standard-library
   name and `eqk`, and none is imported.
 
+### Step 2b: defects CI found
+
+| ID | Found on | Defect | Fix |
+|---|---|---|---|
+| ci-7 | Python 3.11, both OSes | the G-6 test listed `functools`, which Python 3.11 imports before eqk starts | removed from the list; docs no longer name a fixed set |
+| ci-8 | macOS 3.11 and 3.15, only in the self-check's pytest run | a G-5 test copied a live `.git` folder and `shutil.copytree` failed on it | the test builds the repository directly; fixtures turn off background maintenance; a failed self-check prints its evidence logs |
+
+ci-8 was intermittent and **could not be reproduced locally** (git 2.54, 2,400 copies, half of
+them under CPU load; the runner has git 2.56.1). `git commit` does start a detached `git
+maintenance run --auto`, which is the likely cause, but this is not proven.
+
 ### Step 2b: open points
 
 - Not covered: git older than 2.38 (no `safe.bareRepository`); see LIMITATIONS.
