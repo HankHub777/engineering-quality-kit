@@ -17,7 +17,7 @@ from pathlib import Path
 from unittest import mock
 
 from eqk import adoption, cli, inspection, profiles
-from eqk.util import redact
+from eqk.util import UsageError, redact
 from eqk import verify as verify_mod
 from eqk.verify import overall, validate_invariants
 
@@ -165,7 +165,7 @@ class ApplyPartialFailure(TempRepo):
             return open(file, mode, *args, **kwargs)
 
         with mock.patch("eqk.adoption.open", side_effect=flaky_open, create=True):
-            with self.assertRaises(OSError):
+            with self.assertRaises(UsageError):
                 adoption.apply(self.root, "minimal")
         manifest = json.loads((self.root / adoption.MANIFEST).read_text())
         self.assertEqual(len(manifest["created"]), 1)
@@ -197,7 +197,7 @@ class ApplyPartialFailure(TempRepo):
             return FailingWrite(fh) if "x" in mode else fh
 
         with mock.patch("eqk.adoption.open", side_effect=failing_open, create=True):
-            with self.assertRaises(OSError):
+            with self.assertRaises(UsageError):
                 adoption.apply(self.root, "minimal")
         manifest = json.loads((self.root / adoption.MANIFEST).read_text())
         self.assertEqual(len(manifest["created"]), 1)
@@ -231,6 +231,47 @@ class ApplyPartialFailure(TempRepo):
             code = cli.main(["apply", "--profile", "minimal", "--yes", str(self.root)])
         self.assertEqual(code, 4)
         self.assertIn("a previous apply failed partway", err.getvalue())
+
+    def run_cli(self, *args: str) -> int:
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            code = cli.main([*args, str(self.root)])
+        self.stderr = err.getvalue()
+        return code
+
+    def test_exclusive_create_failure_is_explained_and_revertible(self) -> None:
+        """F-1: open('x') itself fails, so no entry is incomplete; the manifest says 'failed'."""
+
+        def denied_open(file, mode="r", *args, **kwargs):  # type: ignore[no-untyped-def]
+            if "x" in mode:
+                raise PermissionError(13, "denied")
+            return open(file, mode, *args, **kwargs)
+
+        before = tree(self.root)
+        with mock.patch("eqk.adoption.open", side_effect=denied_open, create=True):
+            self.assertEqual(self.run_cli("apply", "--profile", "minimal", "--yes"), 4, self.stderr)
+        self.assertIn("could not create .quality/eqk.json", self.stderr)
+        self.assertIn("run `eqk revert`", self.stderr)
+        self.assertEqual(self.run_cli("apply", "--profile", "minimal", "--yes"), 4, self.stderr)
+        self.assertIn("a previous apply failed partway", self.stderr)
+        self.assertTrue(adoption.revert(self.root)["complete"])
+        self.assertEqual(tree(self.root), before)
+        self.assertFalse((self.root / ".quality").exists())
+
+    def test_eqk_bug_during_apply_stays_an_internal_error(self) -> None:
+        """F-1: only OSError becomes a usage error; the manifest is still marked failed."""
+        with mock.patch("eqk.adoption.hashlib.sha256", side_effect=KeyError("bug")):
+            self.assertEqual(self.run_cli("apply", "--profile", "minimal", "--yes"), 5, self.stderr)
+        self.assertIs(json.loads((self.root / adoption.MANIFEST).read_text())["failed"], True)
+
+    def test_read_only_repository(self) -> None:
+        """F-1: the manifest cannot be written either; do not send the user to `eqk revert`."""
+        if sys.platform == "win32" or os.geteuid() == 0:  # sys.platform so mypy on Windows narrows
+            self.skipTest("needs POSIX permissions and a non-root user")
+        self.root.chmod(0o500)
+        self.addCleanup(self.root.chmod, 0o700)
+        self.assertEqual(self.run_cli("apply", "--profile", "minimal", "--yes"), 4, self.stderr)
+        self.assertIn("nothing was created", self.stderr)
+        self.assertNotIn("eqk revert", self.stderr)
 
     def test_recorded_hash_matches_written_bytes_for_every_template(self) -> None:
         (self.root / "a.py").write_text("x = 1\n")
@@ -313,6 +354,7 @@ class StateVsInternalErrors(TempRepo):
             '{"created": [{"path": "a.txt", "sha256": "x", "complete": false, "expected": 5}]}',
             '{"created": ["a.txt"]}',
             '{"created": [], "preexisting_dirs": 5}',
+            '{"created": [], "failed": "yes"}',
         ):
             (self.root / ".quality").mkdir(exist_ok=True)
             (self.root / adoption.MANIFEST).write_text(text)
@@ -507,6 +549,49 @@ class VerifyReadsConfigSafely(TempRepo):
         symlink_or_skip(self, outside, self.root / ".quality/eqk.json")
         r = self.run_verify("--profile", "minimal")
         self.assertIn(r.returncode, (0, 1, 2), r.stderr)
+
+
+class AtomicReports(TempRepo):
+    """R-11: a reader never sees a half-written report; a reader holding it open only delays it."""
+
+    def run_verify(self, failures: int) -> tuple[Path, int]:
+        """verify() while the first `failures` calls of os.replace are refused (Windows: file open)."""
+        real, calls = os.replace, {"n": 0}
+
+        def flaky(src, dst):  # type: ignore[no-untyped-def]
+            calls["n"] += 1
+            self.assertEqual(Path(src).parent, Path(dst).parent)  # same directory: rename is atomic
+            json_or_md = Path(src).read_text(encoding="utf-8")
+            self.assertTrue(json_or_md.endswith("\n"), "replaced before the content was complete")
+            if calls["n"] <= failures:
+                raise PermissionError(13, "file is open in another process")
+            real(src, dst)
+
+        out = self.base / "out"
+        with mock.patch("eqk.verify.os.replace", side_effect=flaky), mock.patch("eqk.verify.time.sleep"):
+            try:
+                verify_mod.verify(self.root, "minimal", out=out)
+            finally:
+                self.calls = calls["n"]
+        return out / "reports", calls["n"]
+
+    def test_replace_is_retried_then_succeeds(self) -> None:
+        rdir, calls = self.run_verify(failures=2)
+        self.assertEqual(calls, 3 + 2)  # three report files, two refusals
+        self.assertEqual(sorted(f.suffix for f in rdir.iterdir()), [".json", ".json", ".md"])
+        json.loads((rdir / "latest.json").read_text(encoding="utf-8"))
+
+    def test_gives_up_without_leaving_a_temp_file(self) -> None:
+        with self.assertRaises(PermissionError):
+            self.run_verify(failures=1000)
+        self.assertEqual(self.calls, 6)  # one attempt and five retries
+        self.assertEqual(list((self.base / "out/reports").iterdir()), [])
+
+    def test_report_permissions_are_those_of_a_normal_file(self) -> None:
+        rdir, _ = self.run_verify(failures=0)
+        plain = self.base / "plain"
+        plain.write_text("x")
+        self.assertEqual((rdir / "latest.json").stat().st_mode, plain.stat().st_mode)
 
 
 RUN_CHECK_DRIVER = """

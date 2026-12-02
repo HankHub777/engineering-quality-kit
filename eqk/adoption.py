@@ -214,17 +214,30 @@ def apply(root: Path, profile_id: str) -> dict:
                 fh.write(a["content"])
             entry["complete"] = True
             del entry["expected"]
+    except OSError as e:  # permissions, disk full: the user can fix it
+        manifest["failed"] = True
+        raise UsageError(f"could not create {a['path']}: {e}; run `eqk revert` to clean up") from e
+    except BaseException:
+        manifest["failed"] = True
+        raise
     finally:
         # Written even if creation fails midway, so every file already created stays revertible.
-        (root / MANIFEST).parent.mkdir(parents=True, exist_ok=True)
-        (root / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        try:
+            (root / MANIFEST).parent.mkdir(parents=True, exist_ok=True)
+            (root / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        except OSError as e:  # e.g. a read-only repository: there is nothing for revert to use
+            left = ", ".join(c["path"] for c in created)
+            state = f"remove these files by hand: {left}" if left else "nothing was created"
+            raise UsageError(f"could not write {MANIFEST}: {e}; {state}") from e
     return {"plan": plan, "manifest": manifest}
 
 
 def _has_incomplete_entry(mpath: Path) -> bool:
     try:
-        created = json.loads(mpath.read_text(encoding="utf-8")).get("created", [])
-        return any(isinstance(i, dict) and i.get("complete") is False for i in created)
+        manifest = json.loads(mpath.read_text(encoding="utf-8"))
+        if manifest.get("failed") is True:
+            return True
+        return any(isinstance(i, dict) and i.get("complete") is False for i in manifest.get("created", []))
     except (OSError, ValueError, AttributeError, TypeError):  # invalid manifest: revert reports it
         return False
 
@@ -251,6 +264,8 @@ def revert(root: Path, force: bool = False) -> dict:
         preexisting = manifest.get("preexisting_dirs", [])  # absent in older manifests
         if not (isinstance(preexisting, list) and all(isinstance(d, str) for d in preexisting)):
             raise TypeError("'preexisting_dirs' is not a list of strings")
+        if not isinstance(manifest.get("failed", False), bool):
+            raise TypeError("'failed' is not a boolean")
     except (json.JSONDecodeError, KeyError, TypeError) as e:
         raise UsageError(f"{MANIFEST} is invalid: {e!r}; inspect it, or remove eqk files by hand") from None
     removed, kept = [], []

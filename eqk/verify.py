@@ -131,9 +131,11 @@ def run_check(
             else:
                 # No process groups: /T ends the tree (npm.cmd -> node), whose children
                 # otherwise keep the pipe open and the output is lost.
+                # Absolute path: a bare name would be looked up in the current directory first.
+                taskkill = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "taskkill.exe")
                 try:
                     subprocess.run(
-                        ["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, timeout=10, check=False
+                        [taskkill, "/F", "/T", "/PID", str(p.pid)], capture_output=True, timeout=10, check=False
                     )
                 except (OSError, subprocess.TimeoutExpired):
                     pass
@@ -152,6 +154,10 @@ def run_check(
                 for pipe in (p.stdout, p.stderr):
                     if pipe is not None:
                         pipe.close()
+                try:
+                    p.wait(timeout=1)  # reap the killed child here, not when Popen is collected
+                except subprocess.TimeoutExpired:
+                    pass
                 r["limitations"].append(
                     "output after the timeout could not be fully collected; a descendant process may still be running"
                 )
@@ -234,6 +240,24 @@ def validate_invariants(report: dict) -> None:
         raise AssertionError("overall pass without any passing gate check")
 
 
+def _write_atomic(path: Path, text: str) -> None:
+    """Write next to `path`, then rename over it: a reader sees the old file or the whole new one."""
+    tmp = path.with_name(f".{path.name}.{secrets.token_hex(4)}.tmp")
+    try:
+        with open(tmp, "x", encoding="utf-8") as fh:
+            fh.write(text)
+        for attempt in range(6):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:  # Windows: a reader has the target open
+                if attempt == 5:
+                    raise
+                time.sleep(0.1)
+    finally:
+        tmp.unlink(missing_ok=True)  # already renamed on success
+
+
 def verify(
     root: Path,
     profile_id: str | None = None,
@@ -305,9 +329,9 @@ def verify(
     rdir = out / "reports"
     rdir.mkdir(parents=True, exist_ok=True)
     text = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
-    (rdir / f"{run_id}.json").write_text(text, encoding="utf-8")
-    (rdir / "latest.json").write_text(text, encoding="utf-8")
-    (rdir / f"{run_id}.md").write_text(render(report), encoding="utf-8")
+    _write_atomic(rdir / f"{run_id}.json", text)
+    _write_atomic(rdir / "latest.json", text)
+    _write_atomic(rdir / f"{run_id}.md", render(report))
     return report, rdir / f"{run_id}.json"
 
 

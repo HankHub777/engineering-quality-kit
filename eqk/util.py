@@ -5,8 +5,9 @@ from __future__ import annotations
 import hashlib
 import os
 import re
-import shutil
 import subprocess
+import sys
+from functools import lru_cache
 from pathlib import Path
 
 # Directories never scanned: VCS, environments, caches, eqk's own output.
@@ -49,10 +50,45 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _find_in(name: str, dirs: list[str]) -> str | None:
+    """Absolute path of program `name` in one of `dirs`, and nowhere else.
+
+    eqk is run inside repositories it does not trust. shutil.which (even with path=) and
+    CreateProcess on Windows look in the current directory first, and an empty PATH entry means
+    the current directory on POSIX: a repo could plant its own `git`. So: no bare names, and
+    the current directory counts only if it is literally listed.
+    """
+    names = [name]
+    if sys.platform == "win32":
+        exts = [e for e in (os.environ.get("PATHEXT") or ".COM;.EXE;.BAT;.CMD").split(os.pathsep) if e]
+        names = [name + e for e in exts]
+        if name.lower().endswith(tuple(e.lower() for e in exts)):
+            names.insert(0, name)
+    for d in dirs:
+        for n in names if d else ():
+            full = os.path.abspath(os.path.join(d, n))
+            if os.path.isfile(full) and os.access(full, os.X_OK):
+                return full
+    return None
+
+
+def _path_dirs() -> list[str]:
+    default = "" if sys.platform == "win32" else os.defpath  # the Windows default contains "."
+    return os.environ.get("PATH", default).split(os.pathsep)
+
+
+@lru_cache(maxsize=1)
+def _git_exe() -> str | None:
+    return _find_in("git", _path_dirs())
+
+
 def git(root: Path, *args: str) -> tuple[int, str]:
+    exe = _git_exe()
+    if exe is None:
+        return 127, ""
     try:
         p = subprocess.run(
-            ["git", "-C", str(root), *args],
+            [exe, "-C", str(root), *args],
             capture_output=True,
             text=True,
             timeout=30,
@@ -90,12 +126,10 @@ _REPO_TOOL_DIRS = (
 def resolve_tool(name: str, root: Path) -> tuple[str | None, str | None]:
     """Find a tool: repo-local environments first, then PATH. Never installs anything."""
     for sub, label in _REPO_TOOL_DIRS:
-        d = root / sub
-        if d.is_dir():
-            found = shutil.which(name, path=str(d))
-            if found:
-                return found, label
-    found = shutil.which(name)
+        found = _find_in(name, [str(root / sub)])
+        if found:
+            return found, label
+    found = _find_in(name, _path_dirs())
     return (found, "PATH") if found else (None, None)
 
 

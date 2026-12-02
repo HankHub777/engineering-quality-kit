@@ -212,6 +212,70 @@ class NonUtf8Console(AcceptanceBase):
         self.assertIn("py.lint", r.stdout)
         self.assertEqual(latest_report(self.root)["overall"]["status"], "fail")
 
+    def test_verify_json_is_lossless_on_cp1252_stdout(self) -> None:
+        """G-1: the JSON an agent parses keeps non-ASCII text. Node is used because it always
+        writes UTF-8; pytest inherits PYTHONIOENCODING and escapes the text itself."""
+        need("npm", "node")
+        msg = "error: \u4e2d\u6587\u8a0a\u606f \u2717"
+        (self.root / "t.js").write_text(f"console.error({json.dumps(msg)}); process.exit(1)\n", encoding="utf-8")
+        (self.root / "package.json").write_text('{"name": "x", "scripts": {"test": "node t.js"}}')
+        out = self.root.parent / "out"
+        cmd = [sys.executable, "-m", "eqk", "verify", "--json", "--profile", "minimal", "--only", "js.test"]
+        env = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONPATH=str(KIT), PYTHONDONTWRITEBYTECODE="1")
+        r = subprocess.run([*cmd, "--out", str(out), str(self.root)], capture_output=True, env=env)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        printed = json.loads(r.stdout.decode("cp1252"))
+        self.assertIn(msg, check(printed, "js.test")["summary"]["errors"])
+        on_disk = (out / "reports/latest.json").read_text(encoding="utf-8")
+        self.assertEqual(json.loads(on_disk), printed)
+        self.assertIn(msg, on_disk)  # the file stays readable UTF-8, not escapes
+
+
+class PlantedExecutables(AcceptanceBase):
+    """G-2: a program in the repo root is never run or chosen in place of the one on PATH."""
+
+    example = "python-existing"
+
+    def plant(self, name: str) -> None:
+        if sys.platform == "win32":
+            src = Path(os.environ["SystemRoot"], "System32", "whoami.exe")
+            shutil.copy(src, self.root / f"{name}.exe")
+        else:
+            f = self.root / name
+            f.write_text("#!/bin/sh\necho planted\n")
+            f.chmod(0o755)
+
+    def run_in_repo(self, *argv: str, empty_path_entry: bool = False) -> str:
+        """Run Python with the repo as current directory, as a user in a checkout would."""
+        env = dict(os.environ, PYTHONPATH=str(KIT), PYTHONDONTWRITEBYTECODE="1")
+        if empty_path_entry:  # on POSIX an empty PATH entry means the current directory
+            env["PATH"] = os.pathsep + env["PATH"]
+        r = subprocess.run([sys.executable, *argv], cwd=self.root, capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def test_planted_git_is_not_run(self) -> None:
+        self.plant("git")
+        for empty in (False, True):
+            with self.subTest(empty_path_entry=empty):
+                info = json.loads(self.run_in_repo("-m", "eqk", "inspect", "--json", ".", empty_path_entry=empty))
+                self.assertIs(info["git"]["is_repo"], True, info["git"])
+
+    def test_planted_tool_is_not_chosen(self) -> None:
+        need("ruff")
+        self.plant("ruff")
+        code = "from pathlib import Path; from eqk.util import resolve_tool; print(*resolve_tool('ruff', Path.cwd()), sep='|')"
+        for venv in (False, True):  # an empty venv must not make the current directory count as "repo-venv"
+            if venv:
+                (self.root / ".venv/bin").mkdir(parents=True)
+                (self.root / ".venv/Scripts").mkdir(parents=True)
+            for empty in (False, True):
+                with self.subTest(venv=venv, empty_path_entry=empty):
+                    found, source = self.run_in_repo("-c", code, empty_path_entry=empty).strip().split("|")
+                    self.assertEqual(source, "PATH")
+                    self.assertTrue(os.path.isabs(found), found)
+                    self.assertFalse(Path(found).resolve().is_relative_to(self.root.resolve()), found)
+
 
 class AC3TypeScriptProject(AcceptanceBase):
     """AC-3/AC-5: TypeScript project adopts eqk; an injected type error is caught."""

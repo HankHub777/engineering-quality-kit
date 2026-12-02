@@ -1,14 +1,23 @@
+test_eqk_bug_during_apply_stays_an_internal_error (tests.test_unit.ApplyPartialFailure.test_eqk_bug_during_apply_stays_an_internal_error)
+F-1: only OSError becomes a usage error; the manifest is still marked failed. ... ok
+test_exclusive_create_failure_is_explained_and_revertible (tests.test_unit.ApplyPartialFailure.test_exclusive_create_failure_is_explained_and_revertible)
+F-1: open('x') itself fails, so no entry is incomplete; the manifest says 'failed'. ... ok
 test_file_failing_after_create_is_recorded_and_removed (tests.test_unit.ApplyPartialFailure.test_file_failing_after_create_is_recorded_and_removed)
 N-3 + R-2: the half-written file is in the manifest; revert removes it (provably untouched). ... ok
 test_manifest_written_when_apply_fails_midway (tests.test_unit.ApplyPartialFailure.test_manifest_written_when_apply_fails_midway)
 A-1: the second file's exclusive-create fails; the first file stays revertible. ... ok
 test_partial_file_changed_since_is_kept (tests.test_unit.ApplyPartialFailure.test_partial_file_changed_since_is_kept)
 R-2: something was added to the partial file after the failed apply: keep it. ... ok
+test_read_only_repository (tests.test_unit.ApplyPartialFailure.test_read_only_repository)
+F-1: the manifest cannot be written either; do not send the user to `eqk revert`. ... ok
 test_reapply_after_failed_apply_says_clean_up (tests.test_unit.ApplyPartialFailure.test_reapply_after_failed_apply_says_clean_up)
 R-2: apply after a failed apply points at revert, not at 'already applied'. ... ok
 test_recorded_hash_matches_written_bytes_for_every_template (tests.test_unit.ApplyPartialFailure.test_recorded_hash_matches_written_bytes_for_every_template) ... ok
 test_help_and_version_exit_0 (tests.test_unit.ArgparseExitCodes.test_help_and_version_exit_0) ... ok
 test_usage_errors_exit_4 (tests.test_unit.ArgparseExitCodes.test_usage_errors_exit_4) ... ok
+test_gives_up_without_leaving_a_temp_file (tests.test_unit.AtomicReports.test_gives_up_without_leaving_a_temp_file) ... ok
+test_replace_is_retried_then_succeeds (tests.test_unit.AtomicReports.test_replace_is_retried_then_succeeds) ... ok
+test_report_permissions_are_those_of_a_normal_file (tests.test_unit.AtomicReports.test_report_permissions_are_those_of_a_normal_file) ... ok
 test_internal_error_exits_5 (tests.test_unit.CliInternalError.test_internal_error_exits_5) ... ok
 test_non_utf8_ini_does_not_crash (tests.test_unit.Detect.test_non_utf8_ini_does_not_crash) ... ok
 test_broken_configs_warn_outside_configs (tests.test_unit.DetectWarnings.test_broken_configs_warn_outside_configs) ... ok
@@ -75,12 +84,16 @@ test_revert_restores_tree (tests.test_acceptance.AC8Revert.test_revert_restores_
 test_docs (tests.test_acceptance.DocsProfile.test_docs) ... ok
 test_sigint_kills_tool_process_group (tests.test_acceptance.Interrupt.test_sigint_kills_tool_process_group) ... ok
 test_failing_verify_on_cp1252_stdout_exits_1 (tests.test_acceptance.NonUtf8Console.test_failing_verify_on_cp1252_stdout_exits_1) ... ok
+test_verify_json_is_lossless_on_cp1252_stdout (tests.test_acceptance.NonUtf8Console.test_verify_json_is_lossless_on_cp1252_stdout)
+G-1: the JSON an agent parses keeps non-ASCII text. Node is used because it always ... ok
+test_planted_git_is_not_run (tests.test_acceptance.PlantedExecutables.test_planted_git_is_not_run) ... ok
+test_planted_tool_is_not_chosen (tests.test_acceptance.PlantedExecutables.test_planted_tool_is_not_chosen) ... ok
 test_timeout (tests.test_acceptance.Timeout.test_timeout) ... ok
 test_ruff_config_error_is_unknown (tests.test_acceptance.ToolErrorIsNotAVerdict.test_ruff_config_error_is_unknown) ... ok
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 72 tests in 27.205s
+Ran 81 tests in 28.296s
 
 OK
 unittest exit=0
