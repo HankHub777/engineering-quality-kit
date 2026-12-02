@@ -15,13 +15,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      # Linux jobs removed at the owner's request (not needed for now). To restore them:
-      # ubuntu-latest / 3.12, and ubuntu-24.04 / 3.9 (ubuntu-latest, 26.04, has no 3.9
-      # build in actions/setup-python).
+      # 3.10 is the oldest supported Python (requires-python), 3.12 the reference version.
+      # Linux jobs removed at the owner's request until the other work is done; to restore,
+      # add ubuntu-latest for both versions.
       matrix:
         include:
           - {os: macos-latest, python: "3.12"}
-          - {os: macos-latest, python: "3.9"}
+          - {os: macos-latest, python: "3.10"}
           - {os: windows-latest, python: "3.12"}
     defaults:
       run:
@@ -37,17 +37,11 @@ jobs:
         with:
           node-version: "24"
 
-      # Versions from docs/poc-evidence/environment.txt. pytest 9.2.0 and mypy 2.4.1 do not
-      # support Python 3.9, so the 3.9 jobs use the newest releases that do (pytest 8.4.2,
-      # mypy 1.19.1). jsonschema is not recorded there; 4.25.1 is the last for 3.9.
+      # Versions from docs/poc-evidence/environment.txt; all support Python 3.10.
       - name: Install tools
         run: |
           python -m pip install --upgrade pip
-          if [ "${{ matrix.python }}" = "3.9" ]; then
-            python -m pip install ruff==0.17.4 pytest==8.4.2 mypy==1.19.1 jsonschema==4.25.1
-          else
-            python -m pip install ruff==0.17.4 pytest==9.2.0 mypy==2.4.1 jsonschema==4.26.0
-          fi
+          python -m pip install ruff==0.17.4 pytest==9.2.0 mypy==2.4.1 jsonschema==4.26.0
           npm install -g typescript@5.9.3 markdownlint-cli2@0.24.0
 
       - name: Tool versions

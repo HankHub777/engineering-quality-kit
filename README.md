@@ -11,7 +11,7 @@ report in which **nothing un-run is ever reported as passed**.
 
 ## Quick start
 
-Requires Python ≥ 3.9 and git. No dependencies. eqk never installs tools.
+Requires Python ≥ 3.10 and git. No dependencies. eqk never installs tools.
 
 ```bash
 python -m eqk inspect PATH                         # read-only

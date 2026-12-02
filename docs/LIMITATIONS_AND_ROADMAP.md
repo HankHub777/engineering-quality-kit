@@ -19,7 +19,7 @@
   `.eslintrc*`) and `.markdownlint*` are detected at the repo top level only; an
   `"eslintConfig"` key in `package.json` is not detected (so `ts.lint` stays
   `not_applicable`).
-- **Python 3.9/3.10 TOML fallback** (no `tomllib`) only recognises `[tool.ruff]`-style
+- **Python 3.10 TOML fallback** (no `tomllib`) only recognises `[tool.ruff]`-style
   table headers; dotted keys such as `tool.ruff.line-length = 100` are missed, and the file
   is not validated (eqk warns that it was not).
 - Skill evals are written, not executed.

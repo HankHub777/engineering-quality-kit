@@ -6,7 +6,7 @@ Each decision lists the option chosen, what was rejected, and when to revisit.
 
 ## D1. A zero-dependency Python CLI is the single deterministic core
 
-- **Chosen:** `eqk` package, stdlib only, Python ≥ 3.9. The Agent Skill, a future CI
+- **Chosen:** `eqk` package, stdlib only, Python ≥ 3.9 (raised to ≥ 3.10 in review round 3). The Agent Skill, a future CI
   workflow, and a future Visual Git adapter all call the CLI or read its JSON.
 - **Rejected:** Node CLI (Python is more often present on locked-down machines and is
   the primary language of the target users); shell scripts (no Windows, hard to
