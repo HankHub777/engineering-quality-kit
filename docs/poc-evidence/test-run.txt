@@ -1,7 +1,11 @@
-test_file_failing_after_create_is_recorded_and_kept (tests.test_unit.ApplyPartialFailure.test_file_failing_after_create_is_recorded_and_kept)
-N-3: open('x') succeeds but the write fails: the file is in the manifest, revert keeps it. ... ok
+test_file_failing_after_create_is_recorded_and_removed (tests.test_unit.ApplyPartialFailure.test_file_failing_after_create_is_recorded_and_removed)
+N-3 + R-2: the half-written file is in the manifest; revert removes it (provably untouched). ... ok
 test_manifest_written_when_apply_fails_midway (tests.test_unit.ApplyPartialFailure.test_manifest_written_when_apply_fails_midway)
 A-1: the second file's exclusive-create fails; the first file stays revertible. ... ok
+test_partial_file_changed_since_is_kept (tests.test_unit.ApplyPartialFailure.test_partial_file_changed_since_is_kept)
+R-2: something was added to the partial file after the failed apply: keep it. ... ok
+test_reapply_after_failed_apply_says_clean_up (tests.test_unit.ApplyPartialFailure.test_reapply_after_failed_apply_says_clean_up)
+R-2: apply after a failed apply points at revert, not at 'already applied'. ... ok
 test_recorded_hash_matches_written_bytes_for_every_template (tests.test_unit.ApplyPartialFailure.test_recorded_hash_matches_written_bytes_for_every_template) ... ok
 test_help_and_version_exit_0 (tests.test_unit.ArgparseExitCodes.test_help_and_version_exit_0) ... ok
 test_usage_errors_exit_4 (tests.test_unit.ArgparseExitCodes.test_usage_errors_exit_4) ... ok
@@ -9,6 +13,8 @@ test_internal_error_exits_5 (tests.test_unit.CliInternalError.test_internal_erro
 test_non_utf8_ini_does_not_crash (tests.test_unit.Detect.test_non_utf8_ini_does_not_crash) ... ok
 test_broken_configs_warn_outside_configs (tests.test_unit.DetectWarnings.test_broken_configs_warn_outside_configs) ... ok
 test_no_warnings_key_is_empty_list (tests.test_unit.DetectWarnings.test_no_warnings_key_is_empty_list) ... ok
+test_without_tomllib_pyproject_is_reported_as_unvalidated (tests.test_unit.DetectWarnings.test_without_tomllib_pyproject_is_reported_as_unvalidated)
+ci-3: on Python 3.10 the header-scan fallback cannot tell a broken pyproject.toml. ... ok
 test_truncated_scan_warns_and_reaches_report (tests.test_unit.FileScanCap.test_truncated_scan_warns_and_reaches_report) ... ok
 test_not_run_pass_rejected (tests.test_unit.Invariants.test_not_run_pass_rejected) ... ok
 test_not_run_with_verdict_rejected (tests.test_unit.Invariants.test_not_run_with_verdict_rejected) ... ok
@@ -23,6 +29,8 @@ test_nothing_applicable_is_incomplete (tests.test_unit.Overall.test_nothing_appl
 test_unavailable_gate_is_incomplete (tests.test_unit.Overall.test_unavailable_gate_is_incomplete) ... ok
 test_all_load_and_ids_unique (tests.test_unit.Profiles.test_all_load_and_ids_unique) ... ok
 test_extends (tests.test_unit.Profiles.test_extends) ... ok
+test_template_change_breaks_the_pin (tests.test_unit.Profiles.test_template_change_breaks_the_pin)
+R-8: a one-character edit to a scaffold template must fail the pin. ... ok
 test_verdict_changes_bump_version (tests.test_unit.Profiles.test_verdict_changes_bump_version) ... ok
 test_apply_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.test_apply_refuses_symlinked_quality_dir) ... ok
 test_normal_adopted_repo_is_safe (tests.test_unit.QualityDirSymlinks.test_normal_adopted_repo_is_safe) ... ok
@@ -33,6 +41,8 @@ test_paths_and_secrets (tests.test_unit.Redaction.test_paths_and_secrets) ... ok
 test_redaction_stays_on_one_line (tests.test_unit.Redaction.test_redaction_stays_on_one_line) ... ok
 test_preexisting_quality_subdirs_survive_revert (tests.test_unit.RevertPreexistingDirs.test_preexisting_quality_subdirs_survive_revert) ... ok
 test_force_never_deletes_outside_repo (tests.test_unit.RevertSafety.test_force_never_deletes_outside_repo) ... ok
+test_killed_child_is_reaped_after_give_up (tests.test_unit.RunCheckProcesses.test_killed_child_is_reaped_after_give_up)
+R-6: after the N-8 give-up path the SIGKILLed direct child must not stay a zombie. ... ok
 test_setsid_descendant_holding_pipe_does_not_hang (tests.test_unit.RunCheckProcesses.test_setsid_descendant_holding_pipe_does_not_hang) ... ok
 test_signal_killed_tool_is_unknown (tests.test_unit.RunCheckProcesses.test_signal_killed_tool_is_unknown) ... ok
 test_frontmatter (tests.test_unit.Skill.test_frontmatter) ... ok
@@ -40,9 +50,16 @@ test_config_invalid_json_exits_4 (tests.test_unit.StateVsInternalErrors.test_con
 test_config_unknown_profile_exits_4 (tests.test_unit.StateVsInternalErrors.test_config_unknown_profile_exits_4) ... ok
 test_config_without_profile_key_exits_4 (tests.test_unit.StateVsInternalErrors.test_config_without_profile_key_exits_4) ... ok
 test_invalid_manifest_exits_4 (tests.test_unit.StateVsInternalErrors.test_invalid_manifest_exits_4) ... ok
+test_no_bare_runtime_error_raised_in_eqk (tests.test_unit.StateVsInternalErrors.test_no_bare_runtime_error_raised_in_eqk)
+R-7: deliberate usage/state errors raise UsageError, so exit 4 never hides an eqk bug. ... ok
 test_profile_bug_keyerror_exits_5 (tests.test_unit.StateVsInternalErrors.test_profile_bug_keyerror_exits_5) ... ok
+test_runtime_error_subclasses_from_eqk_bugs_exit_5 (tests.test_unit.StateVsInternalErrors.test_runtime_error_subclasses_from_eqk_bugs_exit_5)
+R-7: RecursionError / a plain RuntimeError raised by Python are eqk bugs, not usage errors. ... ok
 test_note_and_file_lines_are_not_errors (tests.test_unit.Summary.test_note_and_file_lines_are_not_errors) ... ok
 test_unknown_skip_or_only_is_usage_error (tests.test_unit.UnknownCheckIds.test_unknown_skip_or_only_is_usage_error) ... ok
+test_eqk_json_symlink_to_fifo (tests.test_unit.VerifyReadsConfigSafely.test_eqk_json_symlink_to_fifo) ... ok
+test_eqk_json_symlink_to_outside_file (tests.test_unit.VerifyReadsConfigSafely.test_eqk_json_symlink_to_outside_file) ... ok
+test_profile_and_out_given_reads_nothing_in_quality (tests.test_unit.VerifyReadsConfigSafely.test_profile_and_out_given_reads_nothing_in_quality) ... ok
 test_inspect_is_read_only (tests.test_acceptance.AC1NewPythonProject.test_inspect_is_read_only) ... ok
 test_plan_then_apply_then_verify_pass (tests.test_acceptance.AC1NewPythonProject.test_plan_then_apply_then_verify_pass) ... ok
 test_existing_config_untouched (tests.test_acceptance.AC2ExistingPythonProject.test_existing_config_untouched) ... ok
@@ -57,12 +74,13 @@ test_revert_keeps_human_edits (tests.test_acceptance.AC8Revert.test_revert_keeps
 test_revert_restores_tree (tests.test_acceptance.AC8Revert.test_revert_restores_tree) ... ok
 test_docs (tests.test_acceptance.DocsProfile.test_docs) ... ok
 test_sigint_kills_tool_process_group (tests.test_acceptance.Interrupt.test_sigint_kills_tool_process_group) ... ok
+test_failing_verify_on_cp1252_stdout_exits_1 (tests.test_acceptance.NonUtf8Console.test_failing_verify_on_cp1252_stdout_exits_1) ... ok
 test_timeout (tests.test_acceptance.Timeout.test_timeout) ... ok
 test_ruff_config_error_is_unknown (tests.test_acceptance.ToolErrorIsNotAVerdict.test_ruff_config_error_is_unknown) ... ok
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 60 tests in 19.440s
+Ran 71 tests in 26.834s
 
 OK
 unittest exit=0

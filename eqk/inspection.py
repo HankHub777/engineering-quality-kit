@@ -12,9 +12,9 @@ from . import profiles as profiles_mod
 from . import util
 from .util import git_state, resolve_tool, walk_files
 
-if sys.version_info >= (3, 11):  # a version check (not try/except) so mypy on 3.9 accepts it
+if sys.version_info >= (3, 11):  # a version check (not try/except) so mypy on 3.10 accepts it
     import tomllib
-else:  # pragma: no cover - 3.9/3.10 fallback
+else:  # pragma: no cover - 3.10 fallback
     tomllib = None
 
 

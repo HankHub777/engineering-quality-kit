@@ -174,8 +174,8 @@ class ApplyPartialFailure(TempRepo):
         adoption.revert(self.root)
         self.assertFalse(first.exists())
 
-    def test_file_failing_after_create_is_recorded_and_kept(self) -> None:
-        """N-3: open('x') succeeds but the write fails: the file is in the manifest, revert keeps it."""
+    def fail_write_midway(self) -> str:
+        """open('x') succeeds, half the content is written, then the write fails. Returns the path."""
 
         class FailingWrite:
             def __init__(self, fh):  # type: ignore[no-untyped-def]
@@ -188,7 +188,8 @@ class ApplyPartialFailure(TempRepo):
                 self.fh.close()
                 return False
 
-            def write(self, _data: str) -> int:
+            def write(self, data: str) -> int:
+                self.fh.write(data[: len(data) // 2])
                 raise OSError("disk full")
 
         def failing_open(file, mode="r", *args, **kwargs):  # type: ignore[no-untyped-def]
@@ -202,9 +203,34 @@ class ApplyPartialFailure(TempRepo):
         self.assertEqual(len(manifest["created"]), 1)
         rel = manifest["created"][0]["path"]
         self.assertTrue((self.root / rel).exists())
+        return rel
+
+    def test_file_failing_after_create_is_recorded_and_removed(self) -> None:
+        """N-3 + R-2: the half-written file is in the manifest; revert removes it (provably untouched)."""
+        before = tree(self.root)
+        rel = self.fail_write_midway()
+        res = adoption.revert(self.root)
+        self.assertTrue(res["complete"], res)
+        self.assertEqual(res["removed"], [rel])
+        self.assertEqual(tree(self.root), before)
+
+    def test_partial_file_changed_since_is_kept(self) -> None:
+        """R-2: something was added to the partial file after the failed apply: keep it."""
+        rel = self.fail_write_midway()
+        with open(self.root / rel, "a", encoding="utf-8") as fh:
+            fh.write("# mine\n")
         res = adoption.revert(self.root)
         self.assertFalse(res["complete"])
         self.assertEqual([k["path"] for k in res["kept"]], [rel])
+        self.assertIn("partially written by a failed apply", res["kept"][0]["reason"])
+
+    def test_reapply_after_failed_apply_says_clean_up(self) -> None:
+        """R-2: apply after a failed apply points at revert, not at 'already applied'."""
+        self.fail_write_midway()
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            code = cli.main(["apply", "--profile", "minimal", "--yes", str(self.root)])
+        self.assertEqual(code, 4)
+        self.assertIn("a previous apply failed partway", err.getvalue())
 
     def test_recorded_hash_matches_written_bytes_for_every_template(self) -> None:
         (self.root / "a.py").write_text("x = 1\n")
@@ -261,12 +287,38 @@ class StateVsInternalErrors(TempRepo):
         self.assertEqual(self.run_cli("verify"), 4, self.stderr)
         self.assertIn("eqk.json is invalid", self.stderr)
 
+    def test_runtime_error_subclasses_from_eqk_bugs_exit_5(self) -> None:
+        """R-7: RecursionError / a plain RuntimeError raised by Python are eqk bugs, not usage errors."""
+        for exc in (
+            RecursionError("maximum recursion depth exceeded"),
+            RuntimeError("dictionary changed size during iteration"),
+        ):
+            with self.subTest(exc=type(exc).__name__), mock.patch("eqk.verify.detect", side_effect=exc):
+                code = self.run_cli("verify", "--profile", "minimal", "--out", str(self.base / "out"))
+                self.assertEqual(code, 5, self.stderr)
+
+    def test_no_bare_runtime_error_raised_in_eqk(self) -> None:
+        """R-7: deliberate usage/state errors raise UsageError, so exit 4 never hides an eqk bug."""
+        for src in sorted((KIT / "eqk").glob("*.py")):
+            self.assertEqual(src.read_text(encoding="utf-8").count("raise RuntimeError("), 0, src.name)
+
     def test_invalid_manifest_exits_4(self) -> None:
-        for text in ("{not json", "{}"):
+        for text in (
+            "{not json",
+            "{}",
+            # R-10: wrong types are a state error too, not an internal error (exit 5) or a no-op
+            '{"created": [{"path": 5, "sha256": "x"}]}',
+            '{"created": {}}',
+            '{"created": [{"path": "a.txt", "sha256": null}]}',
+            '{"created": [{"path": "a.txt", "sha256": "x", "complete": false, "expected": 5}]}',
+            '{"created": ["a.txt"]}',
+            '{"created": [], "preexisting_dirs": 5}',
+        ):
             (self.root / ".quality").mkdir(exist_ok=True)
             (self.root / adoption.MANIFEST).write_text(text)
-            self.assertEqual(self.run_cli("revert"), 4, self.stderr)
-            self.assertIn("applied.json is invalid", self.stderr)
+            with self.subTest(manifest=text):
+                self.assertEqual(self.run_cli("revert"), 4, self.stderr)
+                self.assertIn("applied.json is invalid", self.stderr)
 
 
 class ArgparseExitCodes(unittest.TestCase):
@@ -326,7 +378,7 @@ class DetectWarnings(TempRepo):
         self.assertEqual(inspection.detect(self.root)["warnings"], [])
 
     def test_without_tomllib_pyproject_is_reported_as_unvalidated(self) -> None:
-        """ci-3: on Python < 3.11 the header-scan fallback cannot tell a broken pyproject.toml."""
+        """ci-3: on Python 3.10 the header-scan fallback cannot tell a broken pyproject.toml."""
         (self.root / "pyproject.toml").write_text("[tool.ruff\n")
         with mock.patch.object(inspection, "tomllib", None):
             info = inspection.detect(self.root)
@@ -401,6 +453,45 @@ class QualityDirSymlinks(TempRepo):
         self.assertTrue(ok, why)
 
 
+class VerifyReadsConfigSafely(TempRepo):
+    """R-3: verify reads .quality/eqk.json only through a safe .quality, even with --out."""
+
+    def run_verify(self, *args: str) -> subprocess.CompletedProcess:
+        cmd = [sys.executable, "-m", "eqk", "verify", "--out", str(self.base / "out"), *args, str(self.root)]
+        env = dict(os.environ, PYTHONPATH=str(KIT), PYTHONDONTWRITEBYTECODE="1")
+        try:  # a FIFO read would block forever: hard limit
+            return subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=30)
+        except subprocess.TimeoutExpired:
+            self.fail("eqk verify hung reading .quality/eqk.json")
+
+    def test_eqk_json_symlink_to_fifo(self) -> None:
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("needs POSIX os.mkfifo")
+        fifo = self.base / "pipe"
+        os.mkfifo(fifo)
+        (self.root / ".quality").mkdir()
+        symlink_or_skip(self, fifo, self.root / ".quality/eqk.json")
+        r = self.run_verify()
+        self.assertEqual(r.returncode, 4, r.stderr)
+
+    def test_eqk_json_symlink_to_outside_file(self) -> None:
+        outside = self.base / "outside.json"
+        outside.write_text('{"profile": "minimal"}')
+        (self.root / ".quality").mkdir()
+        symlink_or_skip(self, outside, self.root / ".quality/eqk.json")
+        r = self.run_verify()
+        self.assertEqual(r.returncode, 4, r.stderr)
+        self.assertIn("symlink", r.stderr)
+
+    def test_profile_and_out_given_reads_nothing_in_quality(self) -> None:
+        outside = self.base / "outside.json"
+        outside.write_text('{"profile": "minimal"}')
+        (self.root / ".quality").mkdir()
+        symlink_or_skip(self, outside, self.root / ".quality/eqk.json")
+        r = self.run_verify("--profile", "minimal")
+        self.assertIn(r.returncode, (0, 1, 2), r.stderr)
+
+
 RUN_CHECK_DRIVER = """
 import json, sys
 from pathlib import Path
@@ -409,6 +500,14 @@ args = json.loads(sys.argv[1])
 check = {"id": args["id"], "tool": "python3", "args": ["-c", args["script"], *args.get("argv", [])], "gate": True}
 root, out = Path(args["root"]), Path(args["out"])
 r = run_check(check, root, {"languages": [], "configs": {}}, out, "run", set(), None, args["timeout"])
+if args.get("reap_pidfile"):  # R-6: is the direct child still an unreaped zombie of this process?
+    import os
+    pid = int(Path(args["reap_pidfile"]).read_text())
+    try:
+        got, _ = os.waitpid(pid, os.WNOHANG)
+        r["_reap"] = "zombie" if got == pid else "running"
+    except ChildProcessError:
+        r["_reap"] = "reaped"
 print(json.dumps(r))
 """
 
@@ -421,8 +520,11 @@ class RunCheckProcesses(TempRepo):
         if os.name != "posix":
             self.skipTest("needs POSIX fork/setsid/signals")
 
-    def drive(self, script: str, timeout: int, hard_limit: float, argv: tuple[str, ...] = ()) -> tuple[dict, float]:
+    def drive(
+        self, script: str, timeout: int, hard_limit: float, argv: tuple[str, ...] = (), reap_pidfile: str = ""
+    ) -> tuple[dict, float]:
         payload = {
+            "reap_pidfile": reap_pidfile,
             "id": "x.proc",
             "script": script,
             "argv": list(argv),
@@ -475,6 +577,34 @@ class RunCheckProcesses(TempRepo):
         self.assertTrue((self.base / "out" / r["evidence_ref"]).is_file())
         self.assertLess(elapsed, 2 + 5 + 4)
 
+    def test_killed_child_is_reaped_after_give_up(self) -> None:
+        """R-6: after the N-8 give-up path the SIGKILLed direct child must not stay a zombie."""
+        if sys.platform == "win32":
+            self.skipTest("needs POSIX fork/setsid/signals")
+        orphan, direct = self.base / "orphan.pid", self.base / "direct.pid"
+
+        def cleanup() -> None:
+            if orphan.exists():
+                try:
+                    os.kill(int(orphan.read_text()), signal.SIGKILL)
+                except (ProcessLookupError, ValueError):
+                    pass
+
+        self.addCleanup(cleanup)
+        script = (
+            "import os, sys, time\n"
+            "open(sys.argv[2], 'w').write(str(os.getpid()))\n"
+            "if os.fork() == 0:\n"
+            "    os.setsid()\n"
+            "    open(sys.argv[1], 'w').write(str(os.getpid()))\n"
+            "    time.sleep(60)\n"
+            "    os._exit(0)\n"
+            "time.sleep(60)\n"
+        )
+        r, _ = self.drive(script, 2, 20, argv=(str(orphan), str(direct)), reap_pidfile=str(direct))
+        self.assertTrue(any("could not be fully collected" in x for x in r["limitations"]), r["limitations"])
+        self.assertEqual(r["_reap"], "reaped")
+
     def test_signal_killed_tool_is_unknown(self) -> None:
         script = "import os, signal\nprint('about to die', flush=True)\nos.kill(os.getpid(), signal.SIGKILL)\n"
         r, _ = self.drive(script, timeout=30, hard_limit=30)
@@ -494,27 +624,58 @@ class Profiles(unittest.TestCase):
             for sc in p.get("scaffold", []):
                 self.assertTrue(profiles.template(sc["template"]))
 
-    # N-4: (version, sha256 of the verdict-relevant fields of the RESOLVED checks).
+    # N-4 / R-8: (version, sha256 of the verdict-relevant content of the RESOLVED profile): the
+    # checks' verdict fields and the scaffold, including each template's bytes (ruff.toml decides
+    # which lint rules run in a new repo).
     VERDICT_FIELDS = ("id", "tool", "args", "applies_to", "requires", "gate", "exit_codes")
+    SCAFFOLD_FIELDS = ("path", "applies_to", "skip_if", "template")
     PINNED = {
-        "docs": ("0.1.0", "33a990f7befe3233e3280db751e4eafadfb03134b9ada4e25405a243df6a02f4"),
-        "minimal": ("0.1.1", "19355170c9675ed7377dc4cbf35b750b68d61382d4e36ec6d05be5137578c0b6"),
-        "python-data": ("0.1.1", "b75bc97805b8dd581d14cf569c03d632c1d7bac02b74b732b70e80f52fc05e77"),
-        "typescript-web": ("0.1.1", "136c82aff8cd1b89ad42a4837989c3c7e411c7e2f5eac4a79a317d772df2ade5"),
+        "docs": ("0.1.0", "0c90dfaa1e0279a16ed671f37b717e26affe2a983169300a2702792852cc1bd1"),
+        "minimal": ("0.1.1", "b26cc7b98d14770bc21cf25fbf9acfe718fa7d5079b4f180ee677e6b37d308da"),
+        "python-data": ("0.1.1", "dd1307c87ace96fb72098b9721f4a276b5ea2e025aedc73ec8e4f24997dabd16"),
+        "typescript-web": ("0.1.1", "8821fb6d5691548a35f7ac6e9029d917d9fcbc28a5fa95fa0fd7bc3d14625f3c"),
     }
+
+    @classmethod
+    def pin_digest(cls, pid: str) -> str:
+        p = profiles.load(pid)
+        payload = {
+            "checks": [{k: ch[k] for k in cls.VERDICT_FIELDS if k in ch} for ch in p["checks"]],
+            "scaffold": [
+                {
+                    **{k: sc[k] for k in cls.SCAFFOLD_FIELDS if k in sc},
+                    # the text apply writes (newline="\n"), so a CRLF checkout hashes the same
+                    "template_sha256": hashlib.sha256(profiles.template(sc["template"]).encode()).hexdigest(),
+                }
+                for sc in p.get("scaffold", [])
+            ],
+        }
+        return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
     def test_verdict_changes_bump_version(self) -> None:
         self.assertEqual(set(self.PINNED), set(profiles.list_ids()), "pin every profile")
         for pid, (version, digest) in self.PINNED.items():
-            p = profiles.load(pid)
-            checks = [{k: ch[k] for k in self.VERDICT_FIELDS if k in ch} for ch in p["checks"]]
-            actual = hashlib.sha256(json.dumps(checks, sort_keys=True).encode()).hexdigest()
             self.assertEqual(
-                (p["version"], actual),
+                (profiles.load(pid)["version"], self.pin_digest(pid)),
                 (version, digest),
-                f"profile {pid!r}: its verdict-relevant checks or version changed. If verdicts can change, "
-                f"bump the version of {pid!r} and of every profile that extends it, then update PINNED.",
+                f"profile {pid!r}: its verdict-relevant checks, scaffold templates or version changed. If "
+                f"verdicts can change, bump the version of {pid!r} and of every profile that extends it, then "
+                f"update PINNED.",
             )
+
+    def test_template_change_breaks_the_pin(self) -> None:
+        """R-8: a one-character edit to a scaffold template must fail the pin."""
+        with tempfile.TemporaryDirectory() as d:
+            copy = Path(d)
+            for f in (f for f in profiles.TEMPLATE_DIR.iterdir() if f.is_file()):
+                (copy / f.name).write_bytes(f.read_bytes())
+            for name, pid in (("ruff.toml", "python-data"), ("markdownlint.jsonc", "docs")):
+                f = copy / name
+                original = f.read_text()
+                f.write_text(original[:-2] + "x" + original[-1:])  # one character changed
+                with mock.patch.object(profiles, "TEMPLATE_DIR", copy):
+                    self.assertNotEqual(self.pin_digest(pid), self.PINNED[pid][1], name)
+                f.write_text(original)
 
     def test_extends(self) -> None:
         ids = {ch["id"] for ch in profiles.load("python-data")["checks"]}

@@ -18,7 +18,7 @@ from pathlib import Path
 from . import __version__
 from . import profiles as profiles_mod
 from .inspection import detect
-from .util import resolve_tool, sha256_file
+from .util import UsageError, resolve_tool, sha256_file
 
 QUALITY_DIR = ".quality"
 MANIFEST = f"{QUALITY_DIR}/applied.json"
@@ -179,10 +179,12 @@ def render_plan(plan: dict) -> str:
 def apply(root: Path, profile_id: str) -> dict:
     plan = build_plan(root, profile_id)
     if (root / MANIFEST).exists():
-        raise RuntimeError("already applied (.quality/applied.json exists); run `eqk revert` first")
+        if _has_incomplete_entry(root / MANIFEST):
+            raise UsageError("a previous apply failed partway; run `eqk revert` to clean up, then apply again")
+        raise UsageError("already applied (.quality/applied.json exists); run `eqk revert` first")
     ok, why = quality_dir_safe(root)
     if not ok:
-        raise RuntimeError(why)
+        raise UsageError(why)
     created: list[dict] = []
     manifest = {
         "eqk_version": __version__,
@@ -203,12 +205,15 @@ def apply(root: Path, profile_id: str) -> dict:
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             # Hash of the bytes about to be written (newline="\n": no translation). The entry is
-            # recorded as soon as the file exists, so a failed write leaves a file revert keeps
-            # as "edited" instead of an unrecorded one.
+            # recorded as soon as the file exists. Until the write completes it also carries the
+            # intended content, so revert can tell a partial write from a human edit.
             digest = hashlib.sha256(a["content"].encode("utf-8")).hexdigest()
+            entry = {"path": a["path"], "sha256": digest, "complete": False, "expected": a["content"]}
             with open(target, "x", encoding="utf-8", newline="\n") as fh:  # 'x' = fail if it exists
-                created.append({"path": a["path"], "sha256": digest})
+                created.append(entry)
                 fh.write(a["content"])
+            entry["complete"] = True
+            del entry["expected"]
     finally:
         # Written even if creation fails midway, so every file already created stays revertible.
         (root / MANIFEST).parent.mkdir(parents=True, exist_ok=True)
@@ -216,23 +221,41 @@ def apply(root: Path, profile_id: str) -> dict:
     return {"plan": plan, "manifest": manifest}
 
 
+def _has_incomplete_entry(mpath: Path) -> bool:
+    try:
+        created = json.loads(mpath.read_text(encoding="utf-8")).get("created", [])
+        return any(isinstance(i, dict) and i.get("complete") is False for i in created)
+    except (OSError, ValueError, AttributeError, TypeError):  # invalid manifest: revert reports it
+        return False
+
+
 def revert(root: Path, force: bool = False) -> dict:
     mpath = root / MANIFEST
     if not mpath.is_file():
-        raise RuntimeError("nothing to revert: .quality/applied.json not found")
+        raise UsageError("nothing to revert: .quality/applied.json not found")
     ok, why = quality_dir_safe(root)  # also covers a symlinked manifest
     if not ok:
-        raise RuntimeError(why)
+        raise UsageError(why)
     if mpath.is_symlink():
-        raise RuntimeError(f"{MANIFEST} is a symlink; refusing")
+        raise UsageError(f"{MANIFEST} is a symlink; refusing")
     try:
         manifest = json.loads(mpath.read_text(encoding="utf-8"))
-        items = [(item["path"], item["sha256"]) for item in manifest["created"]]
+        if not isinstance(manifest["created"], list):
+            raise TypeError("'created' is not a list")
+        items = [(i["path"], i["sha256"], i.get("complete", True), i.get("expected")) for i in manifest["created"]]
+        for path, sha, complete, expected in items:
+            if not (isinstance(path, str) and isinstance(sha, str) and isinstance(complete, bool)):
+                raise TypeError(f"entry {path!r}: path and sha256 must be strings, complete a boolean")
+            if expected is not None and not isinstance(expected, str):
+                raise TypeError(f"entry {path!r}: expected must be a string")
+        preexisting = manifest.get("preexisting_dirs", [])  # absent in older manifests
+        if not (isinstance(preexisting, list) and all(isinstance(d, str) for d in preexisting)):
+            raise TypeError("'preexisting_dirs' is not a list of strings")
     except (json.JSONDecodeError, KeyError, TypeError) as e:
-        raise RuntimeError(f"{MANIFEST} is invalid: {e!r}; inspect it, or remove eqk files by hand") from None
+        raise UsageError(f"{MANIFEST} is invalid: {e!r}; inspect it, or remove eqk files by hand") from None
     removed, kept = [], []
     root_resolved = root.resolve()
-    for rel, digest in items:
+    for rel, digest, complete, expected in items:
         p = root / rel
         # The manifest is a committed file and may come from an untrusted clone: never touch
         # anything that is not inside this repository, not even with --force.
@@ -241,7 +264,18 @@ def revert(root: Path, force: bool = False) -> dict:
             continue
         if not p.exists():
             continue
-        if sha256_file(p) != digest and not force:
+        if not complete:
+            # A failed apply: eqk created it exclusively; if it holds only a prefix of what eqk
+            # meant to write, nobody has added anything since.
+            if not (isinstance(expected, str) and expected.encode("utf-8").startswith(p.read_bytes())) and not force:
+                kept.append(
+                    {
+                        "path": rel,
+                        "reason": "partially written by a failed apply and changed since; use --force to remove",
+                    }
+                )
+                continue
+        elif sha256_file(p) != digest and not force:
             kept.append({"path": rel, "reason": "edited since apply; keeping it (use --force to remove)"})
             continue
         p.unlink()
@@ -249,7 +283,6 @@ def revert(root: Path, force: bool = False) -> dict:
     if kept:
         return {"removed": removed, "kept": kept, "complete": False}
     # Generated run outputs are gitignored by eqk itself; remove them with the rest.
-    preexisting = set(manifest.get("preexisting_dirs", []))  # absent in older manifests
     for sub in RUN_OUTPUT_DIRS:
         if sub not in preexisting:
             shutil.rmtree(root / QUALITY_DIR / sub, ignore_errors=True)

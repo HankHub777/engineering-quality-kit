@@ -7,6 +7,8 @@
 - Never weaken the invariant "no evidence, no pass": it is enforced in
   `eqk/verify.py:validate_invariants` and in `schema/quality-result.v0.1.schema.json`.
 - `apply` must stay create-only; existing user files are never edited.
+- Errors the user can fix raise `eqk.util.UsageError` (exit 4); never `raise RuntimeError(`, which
+  would make an eqk bug look like a usage error (a test enforces this).
 - Test: `python -m unittest -v tests.test_unit tests.test_acceptance` (needs ruff,
   pytest, mypy, tsc, npm, markdownlint-cli2 on PATH; missing ones skip).
 - Self-check: `python -m eqk verify --profile python-data --out /tmp/eqk-self .`

@@ -11,7 +11,7 @@ report in which **nothing un-run is ever reported as passed**.
 
 ## Quick start
 
-Requires Python ≥ 3.9 and git. No dependencies. eqk never installs tools.
+Requires Python ≥ 3.10 and git. No dependencies. eqk never installs tools.
 
 ```bash
 python -m eqk inspect PATH                         # read-only
@@ -31,6 +31,7 @@ python -m eqk revert  PATH                         # remove exactly what apply c
 | 3 | apply without `--yes`: plan printed, nothing written |
 | 4 | usage / state error (e.g. invalid command-line arguments, already applied, revert kept edited files) |
 | 5 | internal error — eqk itself crashed; not a statement about the code under test |
+| 130 (shell) / −2 (`subprocess`) | interrupted (Ctrl+C / SIGINT); the tool's process group is stopped and no report is written. eqk ends by SIGINT on purpose, so scripts and CI runners can tell "interrupted by the user" apart |
 
 ## Profiles
 

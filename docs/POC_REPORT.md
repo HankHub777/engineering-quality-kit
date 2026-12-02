@@ -1,12 +1,12 @@
 # P0 PoC report
 
-Run: 2026-11-27 (after review round 2; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
+Run: 2026-12-02 (after review round 3; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
 tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 [poc-evidence/environment.txt](poc-evidence/environment.txt).
 
 Reproduce: put the tools on `PATH`, then `scripts/poc_evidence.sh`.
 
-**Result: 60 tests, 60 passed, 0 skipped** ([test-run.txt](poc-evidence/test-run.txt)).
+**Result: 71 tests, 71 passed, 0 skipped** ([test-run.txt](poc-evidence/test-run.txt)).
 
 ## Acceptance criteria
 
@@ -129,13 +129,50 @@ Defects the first CI runs found and fixed:
 Acceptance tests now print eqk's stderr whenever it exits 5, so an internal error shows its
 traceback in CI logs.
 
+## Defects found by review round 3 and fixed
+
+Branch `fix/review-round-3`, one commit per item; details in
+[reviews/review-round-3.md](reviews/review-round-3.md).
+
+| ID | Defect | Reproduced? | Fix | Test |
+|---|---|---|---|---|
+| R-3 | With `--out`, `verify` read `.quality/eqk.json` through a symlink to a file outside the repo | yes (outside file read, exit 2); a FIFO target did **not** hang (`is_file()` is False for a FIFO) | check `.quality` before reading `eqk.json`, regardless of `--out` | `VerifyReadsConfigSafely` |
+| R-7 | `RecursionError` and Python's own `RuntimeError` (eqk bugs) exited 4 | yes | `util.UsageError` is the only exit-4 error; guard test bans `raise RuntimeError(` in `eqk/` | `StateVsInternalErrors` |
+| R-2 | After a failed write, revert blamed the user ("edited since apply") and apply refused | yes | entries carry `complete` and, until the write returns, the intended content; a prefix is removed | `ApplyPartialFailure` |
+| R-10 | Wrong field types in `applied.json` crashed revert (exit 5) **or made it exit 0 and delete the manifest** (`created: {}`, `sha256: null`) | yes | type validation inside the manifest parse, incl. `preexisting_dirs` | `StateVsInternalErrors.test_invalid_manifest_exits_4` |
+| R-6 | The SIGKILLed child might stay a zombie after the N-8 give-up path | **no** (CPython's `Popen.__del__` reaps it) | none; guard test | `RunCheckProcesses.test_killed_child_is_reaped_after_give_up` |
+| R-8 | The profile pin ignored scaffold templates | n/a | pin payload includes scaffold entries and template hashes; no version bumps | `Profiles.test_template_change_breaks_the_pin` |
+| R-4, R-1, R-9 | Skill did not stop on safety refusals; Ctrl+C exit status undocumented; run outputs accumulate | n/a | SKILL rule 6 + eval case (skill 0.1.1); README/SKILL/cli docstring; LIMITATIONS + P1 row | `Skill` (format only) |
+
+R-5 (measured, no change): `quality_dir_safe` takes a median of 22 ms, 118 ms and 478 ms
+for 10,000, 50,000 and 200,000 files in `.quality/cache` (Apple M5, macOS 26.6.2, Python
+3.12.10, 5 runs); 0.2 ms for a real mypy + ruff cache (37 files).
+
+Evidence note: scenario 03 (`PATH=/usr/bin:/bin`) used to run eqk under macOS's system
+Python 3.9.6 because `python3` was resolved from the reduced PATH. The evidence script now
+resolves the interpreter once, so every scenario runs on the same supported Python.
+
+### Reviewer decisions on round 3
+
+- R-1: docs only; eqk keeps ending by SIGINT (shell 130, `subprocess` −2).
+- R-2: remove a provably untouched partial file automatically; the intended content is
+  stored only for an entry whose write did not complete.
+- R-8: the hash definition changed, not the profiles, so no version is bumped.
+- R-5: measure only; stopping the walk at `cache/` would weaken the "no symlink anywhere in
+  `.quality`" rule and needs a decision. Not needed at the measured cost.
+- Windows is a full CI job (no `continue-on-error`); only POSIX-only tests may skip there.
+  Making the checks required in branch protection is the owner's action.
+- Python 3.9 support ends: `requires-python >= 3.10`; CI tests 3.10 and 3.12.
+- Linux CI comes back only after all other work is done.
+- F-1 and F-2 (see the round-3 review) are fixed in a later round.
+
 ## Not verified (honest gaps)
 
 - Linux: not in CI (removed at the owner's request for now). Ubuntu 3.12 passed once on
   an intermediate CI run (`ubuntu-latest`, run 46563135207), which is not a standing check.
-- Windows: the CI job passes but is informational, not required. Repo-venv lookup
-  includes `Scripts/` but is untested; Ctrl+C handling on Windows is untested.
-- Python 3.10 and 3.11 (CI runs 3.9 and 3.12 only).
+- Windows: a full CI job (Python 3.12 only). Repo-venv lookup includes `Scripts/` but is
+  untested; Ctrl+C handling on Windows is untested.
+- Python 3.11 (CI runs 3.10 and 3.12 only). Python 3.9 is no longer supported.
 - Real-world repos: only the 4 bundled examples. No monorepo, no repo with both
   Python and TS, no repo with broken/partial config.
 - `ts.lint` (ESLint) and `docs.vale` executed paths — only their `not_applicable` paths ran.
