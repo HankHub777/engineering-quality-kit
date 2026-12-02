@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 from . import __version__
@@ -27,7 +27,7 @@ ERROR_HINTS = ("error", "fail", "found", "✖", "×", "mismatch", "would reforma
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def _summarize(output: str) -> list[str]:
@@ -284,7 +284,7 @@ def verify(
     if not gstate["is_repo"]:
         limitations.append("not a git repository: no commit identifies the verified content")
 
-    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + secrets.token_hex(3)
+    run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + secrets.token_hex(3)
     checks = [run_check(c, root, info, out, run_id, skip or set(), only, timeout) for c in prof["checks"]]
     report = {
         "schema_version": SCHEMA_VERSION,
