@@ -2,7 +2,7 @@
 name: quality-adoption
 description: Add, check, or remove lint/type/test quality gates in a Python, TypeScript or docs repository using engineering-quality-kit (eqk), with evidence-backed results. Use when asked to "set up quality checks", "add linting/tests to this repo", "is this repo passing its checks", or to adopt quality tooling in an existing project without breaking its setup. Not for writing the tests themselves or fixing the lint findings.
 metadata:
-  version: 0.1.0
+  version: 0.1.1
   requires: eqk >= 0.1.0 (python -m eqk), Python 3.9+
 ---
 
@@ -24,6 +24,11 @@ the evidence honestly.
    separate step with its impact.
 5. Do not paste report content containing paths or secrets into public places; the
    report is already redacted, raw tool output may not be.
+6. When eqk refuses because of a symlink, a path outside the repository, or an invalid
+   `.quality/eqk.json` / `.quality/applied.json`, stop. Show the user eqk's message and
+   explain that the repository may have been crafted to make tools write or delete
+   elsewhere. Do not delete, rewrite or move those files, and do not retry with `--force`.
+   Continue only on the user's explicit instruction.
 
 ## Commands
 
