@@ -87,6 +87,24 @@ def _blank(check: dict, gate: bool) -> dict:
     }
 
 
+def _communicate(p: subprocess.Popen[str], timeout: float) -> tuple[str, str]:
+    """p.communicate(timeout) that Ctrl+C can interrupt on Windows.
+
+    There communicate() waits for reader threads, and older Pythons (seen on 3.11) deliver
+    KeyboardInterrupt only when such a wait returns. Calling it again loses no output.
+    """
+    if sys.platform != "win32":
+        return p.communicate(timeout=timeout)
+    end = time.monotonic() + timeout
+    while True:
+        left = end - time.monotonic()
+        try:
+            return p.communicate(timeout=min(0.5, max(left, 0)))
+        except subprocess.TimeoutExpired:
+            if left <= 0.5:
+                raise
+
+
 def run_check(
     check: dict, root: Path, info: dict, out_dir: Path, run_id: str, skip: set[str], only: set[str] | None, timeout: int
 ) -> dict:
@@ -148,7 +166,7 @@ def run_check(
                 p.kill()
 
         try:
-            stdout, stderr = p.communicate(timeout=timeout)
+            stdout, stderr = _communicate(p, timeout)
             code, output = p.returncode, _text(stdout) + _text(stderr)
         except subprocess.TimeoutExpired:
             kill_group()
