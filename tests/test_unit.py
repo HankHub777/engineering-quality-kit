@@ -261,6 +261,21 @@ class StateVsInternalErrors(TempRepo):
         self.assertEqual(self.run_cli("verify"), 4, self.stderr)
         self.assertIn("eqk.json is invalid", self.stderr)
 
+    def test_runtime_error_subclasses_from_eqk_bugs_exit_5(self) -> None:
+        """R-7: RecursionError / a plain RuntimeError raised by Python are eqk bugs, not usage errors."""
+        for exc in (
+            RecursionError("maximum recursion depth exceeded"),
+            RuntimeError("dictionary changed size during iteration"),
+        ):
+            with self.subTest(exc=type(exc).__name__), mock.patch("eqk.verify.detect", side_effect=exc):
+                code = self.run_cli("verify", "--profile", "minimal", "--out", str(self.base / "out"))
+                self.assertEqual(code, 5, self.stderr)
+
+    def test_no_bare_runtime_error_raised_in_eqk(self) -> None:
+        """R-7: deliberate usage/state errors raise UsageError, so exit 4 never hides an eqk bug."""
+        for src in sorted((KIT / "eqk").glob("*.py")):
+            self.assertEqual(src.read_text(encoding="utf-8").count("raise RuntimeError("), 0, src.name)
+
     def test_invalid_manifest_exits_4(self) -> None:
         for text in ("{not json", "{}"):
             (self.root / ".quality").mkdir(exist_ok=True)

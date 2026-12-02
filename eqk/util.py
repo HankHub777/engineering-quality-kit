@@ -29,6 +29,10 @@ SKIP_DIRS = {
 MAX_FILES = 50_000
 
 
+class UsageError(RuntimeError):
+    """A usage or state error the user can fix; the CLI exits 4. Anything else is an eqk bug (exit 5)."""
+
+
 def walk_files(root: Path) -> list[str]:
     """Relative POSIX paths of files under root, skipping SKIP_DIRS and hidden dirs (except .github)."""
     out: list[str] = []

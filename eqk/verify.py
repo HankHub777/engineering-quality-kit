@@ -18,7 +18,7 @@ from . import __version__
 from . import profiles as profiles_mod
 from .adoption import CONFIG, QUALITY_DIR, check_applicability, quality_dir_safe
 from .inspection import detect
-from .util import git_state, project_id, redact, resolve_tool
+from .util import UsageError, git_state, project_id, redact, resolve_tool
 
 SCHEMA_VERSION = "0.1"
 MAX_SUMMARY_LINES = 15
@@ -249,18 +249,18 @@ def verify(
         # point outside the repo, at a FIFO or at /dev/zero).
         ok, why = quality_dir_safe(root)
         if not ok:
-            raise RuntimeError(why)
+            raise UsageError(why)
         if not cfg_path.is_file():
-            raise RuntimeError("no profile: pass --profile, or run `eqk apply` first")
+            raise UsageError("no profile: pass --profile, or run `eqk apply` first")
         try:
             profile_id = json.loads(cfg_path.read_text(encoding="utf-8"))["profile"]
         except (json.JSONDecodeError, KeyError, TypeError) as e:
-            raise RuntimeError(f"{CONFIG} is invalid: {e!r}; re-run eqk apply or pass --profile") from None
+            raise UsageError(f"{CONFIG} is invalid: {e!r}; re-run eqk apply or pass --profile") from None
     prof = profiles_mod.load(profile_id)
     known = {c["id"] for c in prof["checks"]}
     unknown = ((skip or set()) | (only or set())) - known
     if unknown:  # a typo in --skip would otherwise silently run the check
-        raise RuntimeError(
+        raise UsageError(
             f"unknown check id(s): {', '.join(sorted(unknown))}; "
             f"available in profile {prof['id']}: {', '.join(sorted(known))}"
         )
@@ -269,7 +269,7 @@ def verify(
         if cfg_path.is_file():
             ok, why = quality_dir_safe(root)  # an explicit --out is the user's choice, not checked
             if not ok:
-                raise RuntimeError(why)
+                raise UsageError(why)
             out = root / QUALITY_DIR
         else:  # verify-only on an un-adopted repo: write nothing inside it
             out = Path(tempfile.mkdtemp(prefix="eqk-"))

@@ -18,7 +18,7 @@ from pathlib import Path
 from . import __version__
 from . import profiles as profiles_mod
 from .inspection import detect
-from .util import resolve_tool, sha256_file
+from .util import UsageError, resolve_tool, sha256_file
 
 QUALITY_DIR = ".quality"
 MANIFEST = f"{QUALITY_DIR}/applied.json"
@@ -179,10 +179,10 @@ def render_plan(plan: dict) -> str:
 def apply(root: Path, profile_id: str) -> dict:
     plan = build_plan(root, profile_id)
     if (root / MANIFEST).exists():
-        raise RuntimeError("already applied (.quality/applied.json exists); run `eqk revert` first")
+        raise UsageError("already applied (.quality/applied.json exists); run `eqk revert` first")
     ok, why = quality_dir_safe(root)
     if not ok:
-        raise RuntimeError(why)
+        raise UsageError(why)
     created: list[dict] = []
     manifest = {
         "eqk_version": __version__,
@@ -219,17 +219,17 @@ def apply(root: Path, profile_id: str) -> dict:
 def revert(root: Path, force: bool = False) -> dict:
     mpath = root / MANIFEST
     if not mpath.is_file():
-        raise RuntimeError("nothing to revert: .quality/applied.json not found")
+        raise UsageError("nothing to revert: .quality/applied.json not found")
     ok, why = quality_dir_safe(root)  # also covers a symlinked manifest
     if not ok:
-        raise RuntimeError(why)
+        raise UsageError(why)
     if mpath.is_symlink():
-        raise RuntimeError(f"{MANIFEST} is a symlink; refusing")
+        raise UsageError(f"{MANIFEST} is a symlink; refusing")
     try:
         manifest = json.loads(mpath.read_text(encoding="utf-8"))
         items = [(item["path"], item["sha256"]) for item in manifest["created"]]
     except (json.JSONDecodeError, KeyError, TypeError) as e:
-        raise RuntimeError(f"{MANIFEST} is invalid: {e!r}; inspect it, or remove eqk files by hand") from None
+        raise UsageError(f"{MANIFEST} is invalid: {e!r}; inspect it, or remove eqk files by hand") from None
     removed, kept = [], []
     root_resolved = root.resolve()
     for rel, digest in items:
