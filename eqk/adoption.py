@@ -240,7 +240,17 @@ def revert(root: Path, force: bool = False) -> dict:
         raise UsageError(f"{MANIFEST} is a symlink; refusing")
     try:
         manifest = json.loads(mpath.read_text(encoding="utf-8"))
+        if not isinstance(manifest["created"], list):
+            raise TypeError("'created' is not a list")
         items = [(i["path"], i["sha256"], i.get("complete", True), i.get("expected")) for i in manifest["created"]]
+        for path, sha, complete, expected in items:
+            if not (isinstance(path, str) and isinstance(sha, str) and isinstance(complete, bool)):
+                raise TypeError(f"entry {path!r}: path and sha256 must be strings, complete a boolean")
+            if expected is not None and not isinstance(expected, str):
+                raise TypeError(f"entry {path!r}: expected must be a string")
+        preexisting = manifest.get("preexisting_dirs", [])  # absent in older manifests
+        if not (isinstance(preexisting, list) and all(isinstance(d, str) for d in preexisting)):
+            raise TypeError("'preexisting_dirs' is not a list of strings")
     except (json.JSONDecodeError, KeyError, TypeError) as e:
         raise UsageError(f"{MANIFEST} is invalid: {e!r}; inspect it, or remove eqk files by hand") from None
     removed, kept = [], []
@@ -273,7 +283,6 @@ def revert(root: Path, force: bool = False) -> dict:
     if kept:
         return {"removed": removed, "kept": kept, "complete": False}
     # Generated run outputs are gitignored by eqk itself; remove them with the rest.
-    preexisting = set(manifest.get("preexisting_dirs", []))  # absent in older manifests
     for sub in RUN_OUTPUT_DIRS:
         if sub not in preexisting:
             shutil.rmtree(root / QUALITY_DIR / sub, ignore_errors=True)

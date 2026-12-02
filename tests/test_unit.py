@@ -303,11 +303,22 @@ class StateVsInternalErrors(TempRepo):
             self.assertEqual(src.read_text(encoding="utf-8").count("raise RuntimeError("), 0, src.name)
 
     def test_invalid_manifest_exits_4(self) -> None:
-        for text in ("{not json", "{}"):
+        for text in (
+            "{not json",
+            "{}",
+            # R-10: wrong types are a state error too, not an internal error (exit 5) or a no-op
+            '{"created": [{"path": 5, "sha256": "x"}]}',
+            '{"created": {}}',
+            '{"created": [{"path": "a.txt", "sha256": null}]}',
+            '{"created": [{"path": "a.txt", "sha256": "x", "complete": false, "expected": 5}]}',
+            '{"created": ["a.txt"]}',
+            '{"created": [], "preexisting_dirs": 5}',
+        ):
             (self.root / ".quality").mkdir(exist_ok=True)
             (self.root / adoption.MANIFEST).write_text(text)
-            self.assertEqual(self.run_cli("revert"), 4, self.stderr)
-            self.assertIn("applied.json is invalid", self.stderr)
+            with self.subTest(manifest=text):
+                self.assertEqual(self.run_cli("revert"), 4, self.stderr)
+                self.assertIn("applied.json is invalid", self.stderr)
 
 
 class ArgparseExitCodes(unittest.TestCase):
