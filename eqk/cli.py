@@ -19,6 +19,7 @@ from typing import NoReturn
 
 from . import __version__, adoption, inspection, verify
 from . import profiles as profiles_mod
+from .shutdown import tools_end_with_eqk
 from .util import UsageError
 
 
@@ -105,9 +106,10 @@ def main(argv: list[str] | None = None) -> int:
             print("Manifest: .quality/applied.json · undo with `eqk revert`")
             return 0
         if a.cmd == "verify":
-            report, path = verify.verify(
-                root, a.profile, _csv(a.skip), _csv(a.only), Path(a.out).resolve() if a.out else None, a.timeout
-            )
+            with tools_end_with_eqk():
+                report, path = verify.verify(
+                    root, a.profile, _csv(a.skip), _csv(a.only), Path(a.out).resolve() if a.out else None, a.timeout
+                )
             # ASCII escapes survive any console encoding; the report file on disk stays UTF-8.
             print(json.dumps(report, indent=2) if a.json else verify.render(report))
             print(f"Report: {path}", file=sys.stderr)
