@@ -500,6 +500,14 @@ args = json.loads(sys.argv[1])
 check = {"id": args["id"], "tool": "python3", "args": ["-c", args["script"], *args.get("argv", [])], "gate": True}
 root, out = Path(args["root"]), Path(args["out"])
 r = run_check(check, root, {"languages": [], "configs": {}}, out, "run", set(), None, args["timeout"])
+if args.get("reap_pidfile"):  # R-6: is the direct child still an unreaped zombie of this process?
+    import os
+    pid = int(Path(args["reap_pidfile"]).read_text())
+    try:
+        got, _ = os.waitpid(pid, os.WNOHANG)
+        r["_reap"] = "zombie" if got == pid else "running"
+    except ChildProcessError:
+        r["_reap"] = "reaped"
 print(json.dumps(r))
 """
 
@@ -512,8 +520,11 @@ class RunCheckProcesses(TempRepo):
         if os.name != "posix":
             self.skipTest("needs POSIX fork/setsid/signals")
 
-    def drive(self, script: str, timeout: int, hard_limit: float, argv: tuple[str, ...] = ()) -> tuple[dict, float]:
+    def drive(
+        self, script: str, timeout: int, hard_limit: float, argv: tuple[str, ...] = (), reap_pidfile: str = ""
+    ) -> tuple[dict, float]:
         payload = {
+            "reap_pidfile": reap_pidfile,
             "id": "x.proc",
             "script": script,
             "argv": list(argv),
@@ -565,6 +576,34 @@ class RunCheckProcesses(TempRepo):
         self.assertTrue(any("could not be fully collected" in x for x in r["limitations"]), r["limitations"])
         self.assertTrue((self.base / "out" / r["evidence_ref"]).is_file())
         self.assertLess(elapsed, 2 + 5 + 4)
+
+    def test_killed_child_is_reaped_after_give_up(self) -> None:
+        """R-6: after the N-8 give-up path the SIGKILLed direct child must not stay a zombie."""
+        if sys.platform == "win32":
+            self.skipTest("needs POSIX fork/setsid/signals")
+        orphan, direct = self.base / "orphan.pid", self.base / "direct.pid"
+
+        def cleanup() -> None:
+            if orphan.exists():
+                try:
+                    os.kill(int(orphan.read_text()), signal.SIGKILL)
+                except (ProcessLookupError, ValueError):
+                    pass
+
+        self.addCleanup(cleanup)
+        script = (
+            "import os, sys, time\n"
+            "open(sys.argv[2], 'w').write(str(os.getpid()))\n"
+            "if os.fork() == 0:\n"
+            "    os.setsid()\n"
+            "    open(sys.argv[1], 'w').write(str(os.getpid()))\n"
+            "    time.sleep(60)\n"
+            "    os._exit(0)\n"
+            "time.sleep(60)\n"
+        )
+        r, _ = self.drive(script, 2, 20, argv=(str(orphan), str(direct)), reap_pidfile=str(direct))
+        self.assertTrue(any("could not be fully collected" in x for x in r["limitations"]), r["limitations"])
+        self.assertEqual(r["_reap"], "reaped")
 
     def test_signal_killed_tool_is_unknown(self) -> None:
         script = "import os, signal\nprint('about to die', flush=True)\nos.kill(os.getpid(), signal.SIGKILL)\n"
