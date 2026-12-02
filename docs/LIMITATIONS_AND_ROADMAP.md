@@ -27,6 +27,12 @@
   outputs (`.quality/evidence|reports|cache`) stay on disk; a later `apply` treats them as
   pre-existing and `revert` then keeps them (this fails toward keeping data). Remove them
   with `git clean -fdX .quality` (capital `-X` removes only ignored files) or by hand.
+- **`inspect` can run code from a repository's `.git/config`.** `git status` runs the command
+  in `core.fsmonitor`. A `git clone` never brings a `.git/config` along, but an unpacked
+  archive or a shared folder can (G-5, found in round 4, not fixed).
+- **`python -m eqk` run inside an untrusted repo can import its files.** Python puts the
+  current directory first on the import path, so a `json.py` in the repo is executed. Use the
+  installed `eqk` command, or `python -P -m eqk` (G-6, found in round 4, not fixed).
 - **The tools' Python is not reported.** Without a `.venv` in the repo, eqk runs the
   pytest/mypy found on `PATH`, whose interpreter may differ from the version the repo
   declares (for example `.python-version` 3.13.2). The report shows only the tool version

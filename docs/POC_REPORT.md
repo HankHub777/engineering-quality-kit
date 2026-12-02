@@ -1,12 +1,12 @@
 # P0 PoC report
 
-Run: 2026-12-02 (after review round 4, step 1; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
+Run: 2026-12-02 (after review round 4, step 2; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
 tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 [poc-evidence/environment.txt](poc-evidence/environment.txt).
 
 Reproduce: put the tools on `PATH`, then `scripts/poc_evidence.sh`.
 
-**Result: 72 tests, 72 passed, 0 skipped** ([test-run.txt](poc-evidence/test-run.txt)).
+**Result: 81 tests, 81 passed, 0 skipped** ([test-run.txt](poc-evidence/test-run.txt)).
 
 ## Acceptance criteria
 
@@ -186,6 +186,19 @@ self-check and markdownlint clean on each:
 
 The Windows skips are the "needs POSIX …" tests (signals, process groups, fork, FIFOs). The
 evidence files come from a local macOS run on Python 3.12.10.
+
+## Defects found by review round 4 and fixed (step 2)
+
+Branch `fix/review-round-4`, one commit per item; details in
+[reviews/review-round-4.md](reviews/review-round-4.md).
+
+| ID | Defect | Reproduced? | Fix | Test |
+|---|---|---|---|---|
+| G-2 | With the repo as current directory, `eqk inspect` ran the repo's own `git.exe`, and a planted `ruff.exe` was chosen over the one on `PATH` | yes: Windows 3.11, 3.13, 3.15; also macOS with an empty `PATH` entry | `util._find_in`: absolute paths from listed directories only; absolute `taskkill.exe` | `PlantedExecutables` |
+| G-1 | `verify --json` turned non-ASCII text into `?` on a cp1252 console | yes | ASCII escapes on stdout; files on disk stay UTF-8 | `NonUtf8Console` |
+| R-11 | Reports were written in place: a reader could see a partial file | by test | temp file in the same directory, `os.replace`, 5 retries on `PermissionError` | `AtomicReports` |
+| F-1 | Apply failing at `open('x')` exited 5, and a second apply said "already applied" | yes | manifest `"failed": true`; `OSError` becomes exit 4; read-only repos handled | `ApplyPartialFailure` |
+| F-2 | Reaping the killed child relied on CPython reference counting | decided | `p.wait(timeout=1)` after the pipes are closed | R-6 guard test |
 
 ## Not verified (honest gaps)
 
