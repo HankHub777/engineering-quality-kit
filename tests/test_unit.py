@@ -321,6 +321,30 @@ class StateVsInternalErrors(TempRepo):
                 self.assertIn("applied.json is invalid", self.stderr)
 
 
+class UnsupportedPython(unittest.TestCase):
+    """P-2: `python -m eqk` on an unsupported Python stops at once with exit 4 and says why."""
+
+    def run_as(self, version: tuple) -> subprocess.CompletedProcess:
+        code = (
+            "import sys, runpy\n"
+            f"sys.version_info = {version!r}\n"
+            "sys.argv = ['eqk', '--version']\n"
+            "runpy.run_module('eqk', run_name='__main__')\n"
+        )
+        env = dict(os.environ, PYTHONPATH=str(KIT), PYTHONDONTWRITEBYTECODE="1")
+        return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=30)
+
+    def test_old_python_exits_4_with_message(self) -> None:
+        r = self.run_as((3, 10, 0, "final", 0))
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        self.assertIn("eqk needs Python 3.11 or newer (this is 3.10)", r.stderr)
+
+    def test_supported_python_runs(self) -> None:
+        r = self.run_as((3, 11, 0, "final", 0))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("eqk ", r.stdout)
+
+
 class ArgparseExitCodes(unittest.TestCase):
     """N-1: bad command-line arguments exit 4, never 2 ("incomplete")."""
 
@@ -376,13 +400,6 @@ class DetectWarnings(TempRepo):
 
     def test_no_warnings_key_is_empty_list(self) -> None:
         self.assertEqual(inspection.detect(self.root)["warnings"], [])
-
-    def test_without_tomllib_pyproject_is_reported_as_unvalidated(self) -> None:
-        """ci-3: on Python 3.10 the header-scan fallback cannot tell a broken pyproject.toml."""
-        (self.root / "pyproject.toml").write_text("[tool.ruff\n")
-        with mock.patch.object(inspection, "tomllib", None):
-            info = inspection.detect(self.root)
-        self.assertTrue(any("pyproject.toml" in w and "not validated" in w for w in info["warnings"]), info["warnings"])
 
 
 class FileScanCap(TempRepo):

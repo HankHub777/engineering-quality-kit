@@ -9,9 +9,32 @@ report in which **nothing un-run is ever reported as passed**.
 > Status: P0 proof of concept. See [docs/POC_REPORT.md](docs/POC_REPORT.md) for what is
 > verified and what is not.
 
-## Quick start
+## Requirements
 
-Requires Python ≥ 3.10 and git. No dependencies. eqk never installs tools.
+- **Python 3.11 or newer for eqk itself**, and git. No dependencies; eqk never installs tools.
+- **Your project can use any Python version.** eqk runs your project's tools from its own
+  `.venv` when present, so a repo pinned to Python 3.13.2 runs its tests on 3.13.2 even if
+  eqk itself runs on 3.11.
+
+## Install
+
+Recommended: install eqk as a standalone tool, so it stays out of every project's
+dependencies:
+
+```bash
+pipx install git+https://github.com/HankHub777/engineering-quality-kit.git
+```
+
+```bash
+uv tool install git+https://github.com/HankHub777/engineering-quality-kit.git
+```
+
+Both also accept a local path to a clone. Then use `eqk …` in place of `python -m eqk …`.
+
+Alternative, from source: clone this repo and run `python -m eqk …` from it, or set
+`PYTHONPATH` to it. On an unsupported Python, `python -m eqk` stops with exit 4 and says so.
+
+## Quick start
 
 ```bash
 python -m eqk inspect PATH                         # read-only
@@ -20,8 +43,6 @@ python -m eqk apply   PATH --profile python-data --yes
 python -m eqk verify  PATH                         # report -> PATH/.quality/reports/latest.json
 python -m eqk revert  PATH                         # remove exactly what apply created
 ```
-
-(Or `pip install .` and use `eqk …`.) Run from this repo, or set `PYTHONPATH` to it.
 
 | Exit code | Meaning |
 |---|---|

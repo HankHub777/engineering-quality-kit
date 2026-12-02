@@ -1,12 +1,12 @@
 # P0 PoC report
 
-Run: 2026-12-02 (after review round 3; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
+Run: 2026-12-02 (after review round 4, step 1; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
 tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 [poc-evidence/environment.txt](poc-evidence/environment.txt).
 
 Reproduce: put the tools on `PATH`, then `scripts/poc_evidence.sh`.
 
-**Result: 71 tests, 71 passed, 0 skipped** ([test-run.txt](poc-evidence/test-run.txt)).
+**Result: 72 tests, 72 passed, 0 skipped** ([test-run.txt](poc-evidence/test-run.txt)).
 
 ## Acceptance criteria
 
@@ -99,6 +99,8 @@ defect before the code was changed.
 
 ## CI for eqk itself (round 3, step 1)
 
+Historical: the job matrix below was replaced in round 4; see "Python policy and CI matrix".
+
 [`.github/workflows/test.yml`](../.github/workflows/test.yml) runs on every pull request and
 push to `main`: the full suite (a required job fails on any skipped test), `ruff check`,
 `ruff format --check`, `mypy`, the self-check and markdownlint.
@@ -166,13 +168,33 @@ resolves the interpreter once, so every scenario runs on the same supported Pyth
 - Linux CI comes back only after all other work is done.
 - F-1 and F-2 (see the round-3 review) are fixed in a later round.
 
+## Python policy and CI matrix (round 4, step 1)
+
+Branch `chore/python-policy`; details in [reviews/review-round-4.md](reviews/review-round-4.md).
+eqk needs Python 3.11 or newer (P-1), says so and exits 4 when run from source on an older
+one (P-2), and follows the support policy in `AGENTS.md` (P-3).
+
+**Verified: macOS and Windows × Python 3.11, 3.13 and 3.15.** Six full jobs at `14d526b`
+(run 46817094774), all with ruff 0.17.4, pytest 9.2.0 and mypy 2.4.1; lint, format, types,
+self-check and markdownlint clean on each:
+
+| Python | macOS | Windows |
+|---|---|---|
+| 3.11.9 | 72 tests OK, 0 skipped | 72 tests OK, 5 skipped |
+| 3.13.17 | 72 tests OK, 0 skipped | 72 tests OK, 5 skipped |
+| 3.15.2 | 72 tests OK, 0 skipped | 72 tests OK, 5 skipped |
+
+The Windows skips are the "needs POSIX …" tests (signals, process groups, fork, FIFOs). The
+evidence files come from a local macOS run on Python 3.12.10.
+
 ## Not verified (honest gaps)
 
-- Linux: not in CI (removed at the owner's request for now). Ubuntu 3.12 passed once on
+- Linux: not in CI (the roadmap lists when it returns). Ubuntu 3.12 passed once on
   an intermediate CI run (`ubuntu-latest`, run 46563135207), which is not a standing check.
-- Windows: a full CI job (Python 3.12 only). Repo-venv lookup includes `Scripts/` but is
-  untested; Ctrl+C handling on Windows is untested.
-- Python 3.11 (CI runs 3.10 and 3.12 only). Python 3.9 is no longer supported.
+- Windows: repo-venv lookup includes `Scripts/` but is untested; Ctrl+C handling is untested.
+- Python 3.12 and 3.14 are not in CI (3.12 is run locally on macOS only).
+- The `pipx` and `uv tool` install commands in the README; only `pip install .` into a fresh
+  venv was run.
 - Real-world repos: only the 4 bundled examples. No monorepo, no repo with both
   Python and TS, no repo with broken/partial config.
 - `ts.lint` (ESLint) and `docs.vale` executed paths — only their `not_applicable` paths ran.

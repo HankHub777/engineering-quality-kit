@@ -19,9 +19,6 @@
   `.eslintrc*`) and `.markdownlint*` are detected at the repo top level only; an
   `"eslintConfig"` key in `package.json` is not detected (so `ts.lint` stays
   `not_applicable`).
-- **Python 3.10 TOML fallback** (no `tomllib`) only recognises `[tool.ruff]`-style
-  table headers; dotted keys such as `tool.ruff.line-length = 100` are missed, and the file
-  is not validated (eqk warns that it was not).
 - Skill evals are written, not executed.
 - **Windows process handling.** A timed-out check's whole process tree is ended with
   `taskkill /F /T` (tested on CI). Ctrl+C on Windows uses the same kill but is untested,
@@ -30,6 +27,11 @@
   outputs (`.quality/evidence|reports|cache`) stay on disk; a later `apply` treats them as
   pre-existing and `revert` then keeps them (this fails toward keeping data). Remove them
   with `git clean -fdX .quality` (capital `-X` removes only ignored files) or by hand.
+- **The tools' Python is not reported.** Without a `.venv` in the repo, eqk runs the
+  pytest/mypy found on `PATH`, whose interpreter may differ from the version the repo
+  declares (for example `.python-version` 3.13.2). The report shows only the tool version
+  (`pytest 9.2.0`), so a run on the wrong Python can be reported as `pass`. Needs a report
+  field; deferred to schema 0.2 (G-4).
 - **A failed `apply` can look applied.** If `apply` fails while creating a file (not while
   writing it), a second `apply` says "already applied"; run `eqk revert`, then apply again.
   Planned for a later round (F-1).
@@ -54,6 +56,7 @@ framework, auto merge/deploy, auto-install of tools.
 | Biome for TS repos without ESLint | Repeated requests to add TS lint to new repos |
 | A/B evaluation of rules | ≥ 3 repos with history of eqk reports to compare |
 | Retention for `.quality/evidence` and `reports` (for example, keep the last N runs plus `latest.json`) | R-5 measurements or a user report show the growth matters |
+| Linux CI jobs (`ubuntu-latest` × the supported versions) | Any of: (1) eqk is run in a cloud environment (Cowork cloud workspace, Claude Code cloud sessions, Linux CI runners); (2) OpenDev Lens development starts and its CI needs Linux; (3) a user reports using eqk on Linux |
 
 ## P2 candidates — start conditions
 

@@ -12,7 +12,7 @@ import hashlib
 import json
 import os
 import shutil
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 from . import __version__
@@ -189,7 +189,7 @@ def apply(root: Path, profile_id: str) -> dict:
     manifest = {
         "eqk_version": __version__,
         "profile": plan["profile"],
-        "applied_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "applied_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "created": created,
         "modified": [],
         "deleted": [],

@@ -13,8 +13,6 @@ test_internal_error_exits_5 (tests.test_unit.CliInternalError.test_internal_erro
 test_non_utf8_ini_does_not_crash (tests.test_unit.Detect.test_non_utf8_ini_does_not_crash) ... ok
 test_broken_configs_warn_outside_configs (tests.test_unit.DetectWarnings.test_broken_configs_warn_outside_configs) ... ok
 test_no_warnings_key_is_empty_list (tests.test_unit.DetectWarnings.test_no_warnings_key_is_empty_list) ... ok
-test_without_tomllib_pyproject_is_reported_as_unvalidated (tests.test_unit.DetectWarnings.test_without_tomllib_pyproject_is_reported_as_unvalidated)
-ci-3: on Python 3.10 the header-scan fallback cannot tell a broken pyproject.toml. ... ok
 test_truncated_scan_warns_and_reaches_report (tests.test_unit.FileScanCap.test_truncated_scan_warns_and_reaches_report) ... ok
 test_not_run_pass_rejected (tests.test_unit.Invariants.test_not_run_pass_rejected) ... ok
 test_not_run_with_verdict_rejected (tests.test_unit.Invariants.test_not_run_with_verdict_rejected) ... ok
@@ -57,6 +55,8 @@ test_runtime_error_subclasses_from_eqk_bugs_exit_5 (tests.test_unit.StateVsInter
 R-7: RecursionError / a plain RuntimeError raised by Python are eqk bugs, not usage errors. ... ok
 test_note_and_file_lines_are_not_errors (tests.test_unit.Summary.test_note_and_file_lines_are_not_errors) ... ok
 test_unknown_skip_or_only_is_usage_error (tests.test_unit.UnknownCheckIds.test_unknown_skip_or_only_is_usage_error) ... ok
+test_old_python_exits_4_with_message (tests.test_unit.UnsupportedPython.test_old_python_exits_4_with_message) ... ok
+test_supported_python_runs (tests.test_unit.UnsupportedPython.test_supported_python_runs) ... ok
 test_eqk_json_symlink_to_fifo (tests.test_unit.VerifyReadsConfigSafely.test_eqk_json_symlink_to_fifo) ... ok
 test_eqk_json_symlink_to_outside_file (tests.test_unit.VerifyReadsConfigSafely.test_eqk_json_symlink_to_outside_file) ... ok
 test_profile_and_out_given_reads_nothing_in_quality (tests.test_unit.VerifyReadsConfigSafely.test_profile_and_out_given_reads_nothing_in_quality) ... ok
@@ -80,7 +80,7 @@ test_ruff_config_error_is_unknown (tests.test_acceptance.ToolErrorIsNotAVerdict.
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 71 tests in 26.834s
+Ran 72 tests in 27.205s
 
 OK
 unittest exit=0
