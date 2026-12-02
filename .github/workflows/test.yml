@@ -87,25 +87,14 @@ jobs:
         if: ${{ always() && runner.os == 'Windows' && matrix.python == '3.13' }}
         run: |
           python -X utf8 - <<'PROBE'
-          import os, platform, shutil, statistics, subprocess, sys, tempfile, time
+          import os, platform, statistics, subprocess, sys, tempfile, time
           from pathlib import Path
           from eqk.adoption import quality_dir_safe
-          kit = Path.cwd()
-          for ex, inject in (("python-existing", "inventory/stock.py"), ("typescript-web", None)):
-              root = Path(tempfile.mkdtemp()) / "repo"
-              shutil.copytree(kit / "examples" / ex, root)
-              if inject:
-                  f = root / inject
-                  f.write_text("import os\n" + f.read_text() + "\nx: int = 'a'\n")
-                  (root / "tests/test_bad.py").write_text("def test_x():\n    assert 1 == 2\n")
-              else:
-                  ts = next((root / "src").glob("*.ts"))
-                  ts.write_text(ts.read_text() + "\nconst z: number = 'a';\n")
-              out = root.parent / "out"
-              prof = "python-data" if inject else "typescript-web"
-              subprocess.run([sys.executable, "-m", "eqk", "verify", "--profile", prof, "--out", str(out), str(root)])
-              for log in sorted((out / "evidence").rglob("*.log")):
-                  print(f"##### {ex}/{log.name}\n" + log.read_text(encoding="utf-8")[:2500])
+          out = Path(os.environ["RUNNER_TEMP"]) / "poc"
+          subprocess.run([sys.executable, "scripts/poc_evidence.py", str(out)], check=True)
+          for f in sorted(out.glob("*.txt")):
+              text = f.read_text(encoding="utf-8")
+              print(f"##### {f.name}\n" + (text[-400:] if f.name == "test-run.txt" else text))
           print(f"##### R-5 {platform.platform()} python {platform.python_version()} cpus {os.cpu_count()}")
           for n in (10_000, 50_000, 200_000):
               with tempfile.TemporaryDirectory() as d:
