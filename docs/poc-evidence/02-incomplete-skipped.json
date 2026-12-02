@@ -1,17 +1,17 @@
 {
   "schema_version": "0.1",
-  "run_id": "20261202T070927Z-045efb",
-  "generated_at": "2026-12-02T07:09:27Z",
+  "run_id": "20261202T071101Z-d568e0",
+  "generated_at": "2026-12-02T07:11:01Z",
   "producer": {
     "name": "eqk",
     "version": "0.1.0"
   },
   "project": {
-    "id": "proj-e3d78906d151"
+    "id": "proj-b1dcefefa1eb"
   },
   "git": {
     "is_repo": true,
-    "commit": "01e1be3aa621610f85f2ad81a4be03bcb36258dd",
+    "commit": "264fc76cb1f1d9946bb52e1a1e7cc98af9656d1b",
     "dirty": false
   },
   "profile": {
@@ -39,10 +39,10 @@
       "gate": true,
       "execution_status": "executed",
       "result_status": "pass",
-      "started_at": "2026-12-02T07:09:27Z",
-      "duration_ms": 7,
+      "started_at": "2026-12-02T07:11:01Z",
+      "duration_ms": 8,
       "exit_code": 0,
-      "evidence_ref": "evidence/20261202T070927Z-045efb/py.lint.log",
+      "evidence_ref": "evidence/20261202T071101Z-d568e0/py.lint.log",
       "summary": {
         "errors": [],
         "warnings": []
@@ -125,10 +125,10 @@
       "gate": false,
       "execution_status": "executed",
       "result_status": "pass",
-      "started_at": "2026-12-02T07:09:27Z",
-      "duration_ms": 7,
+      "started_at": "2026-12-02T07:11:01Z",
+      "duration_ms": 8,
       "exit_code": 0,
-      "evidence_ref": "evidence/20261202T070927Z-045efb/py.format.log",
+      "evidence_ref": "evidence/20261202T071101Z-d568e0/py.format.log",
       "summary": {
         "errors": [],
         "warnings": []
@@ -145,10 +145,10 @@
       "gate": false,
       "execution_status": "executed",
       "result_status": "pass",
-      "started_at": "2026-12-02T07:09:27Z",
-      "duration_ms": 67,
+      "started_at": "2026-12-02T07:11:01Z",
+      "duration_ms": 64,
       "exit_code": 0,
-      "evidence_ref": "evidence/20261202T070927Z-045efb/py.types.log",
+      "evidence_ref": "evidence/20261202T071101Z-d568e0/py.types.log",
       "summary": {
         "errors": [],
         "warnings": []

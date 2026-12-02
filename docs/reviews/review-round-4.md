@@ -38,9 +38,15 @@ Evidence:
   are deliberate, so the lines carry `noqa`.
 - **P-4**: no per-job tool versions were needed; every pin installs and runs on 3.11 and 3.15.
 
+- **Evidence script**: the self-check covers the whole folder, untracked files included, and
+  `ruff format` also checks Python blocks in Markdown. A first run in the working folder
+  showed `WARN py.format` because of an untracked local note. The committed evidence comes
+  from a clean clone of the branch.
+
 ### Open findings and questions
 
-- No new findings.
+- `scripts/poc_evidence.sh` should run the self-check on tracked files only (for example, in a
+  clean clone). Suggested for W-8, which ports the script to Python.
 - Not tested: the `pipx` and `uv tool` commands themselves (neither is installed here).
   `pip install .` into a fresh venv gave a working `eqk` command.
 - Owner action: the six jobs (`macos-latest / py3.11`, `py3.13`, `py3.15` and the same for

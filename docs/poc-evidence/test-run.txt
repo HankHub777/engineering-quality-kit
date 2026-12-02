@@ -80,7 +80,7 @@ test_ruff_config_error_is_unknown (tests.test_acceptance.ToolErrorIsNotAVerdict.
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 72 tests in 27.259s
+Ran 72 tests in 27.205s
 
 OK
 unittest exit=0
