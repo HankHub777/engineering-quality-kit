@@ -108,7 +108,8 @@ def main(argv: list[str] | None = None) -> int:
             report, path = verify.verify(
                 root, a.profile, _csv(a.skip), _csv(a.only), Path(a.out).resolve() if a.out else None, a.timeout
             )
-            print(json.dumps(report, indent=2, ensure_ascii=False) if a.json else verify.render(report))
+            # ASCII escapes survive any console encoding; the report file on disk stays UTF-8.
+            print(json.dumps(report, indent=2) if a.json else verify.render(report))
             print(f"Report: {path}", file=sys.stderr)
             return {"pass": 0, "fail": 1, "incomplete": 2}[report["overall"]["status"]]
         if a.cmd == "revert":

@@ -212,6 +212,24 @@ class NonUtf8Console(AcceptanceBase):
         self.assertIn("py.lint", r.stdout)
         self.assertEqual(latest_report(self.root)["overall"]["status"], "fail")
 
+    def test_verify_json_is_lossless_on_cp1252_stdout(self) -> None:
+        """G-1: the JSON an agent parses keeps non-ASCII text. Node is used because it always
+        writes UTF-8; pytest inherits PYTHONIOENCODING and escapes the text itself."""
+        need("npm", "node")
+        msg = "error: \u4e2d\u6587\u8a0a\u606f \u2717"
+        (self.root / "t.js").write_text(f"console.error({json.dumps(msg)}); process.exit(1)\n", encoding="utf-8")
+        (self.root / "package.json").write_text('{"name": "x", "scripts": {"test": "node t.js"}}')
+        out = self.root.parent / "out"
+        cmd = [sys.executable, "-m", "eqk", "verify", "--json", "--profile", "minimal", "--only", "js.test"]
+        env = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONPATH=str(KIT), PYTHONDONTWRITEBYTECODE="1")
+        r = subprocess.run([*cmd, "--out", str(out), str(self.root)], capture_output=True, env=env)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        printed = json.loads(r.stdout.decode("cp1252"))
+        self.assertIn(msg, check(printed, "js.test")["summary"]["errors"])
+        on_disk = (out / "reports/latest.json").read_text(encoding="utf-8")
+        self.assertEqual(json.loads(on_disk), printed)
+        self.assertIn(msg, on_disk)  # the file stays readable UTF-8, not escapes
+
 
 class PlantedExecutables(AcceptanceBase):
     """G-2: a program in the repo root is never run or chosen in place of the one on PATH."""
