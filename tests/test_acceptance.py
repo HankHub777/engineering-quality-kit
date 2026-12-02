@@ -277,6 +277,95 @@ class PlantedExecutables(AcceptanceBase):
                     self.assertFalse(Path(found).resolve().is_relative_to(self.root.resolve()), found)
 
 
+class UntrustedGitData(AcceptanceBase):
+    """G-5: `eqk inspect` runs nothing that a repository's own git data names."""
+
+    example = "docs-basic"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.marker = self.root.parent / "ran"
+        self.command = f"echo ran > '{self.marker.as_posix()}'; false"  # git runs it with sh, also on Windows
+
+    def commit(self, root: Path, msg: str = "c") -> None:
+        git(root, "add", "-A")
+        git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", msg)
+
+    def make_stale(self, f: Path) -> None:
+        """Same content, new timestamp: git status must read the file again (and may run filters)."""
+        os.utime(f, (1_000_000_000, 1_000_000_000))
+
+    def inspect_git(self, path: Path | None = None) -> dict:
+        self.marker.unlink(missing_ok=True)
+        r = eqk(path or self.root, "inspect", "--json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse(self.marker.exists(), "eqk inspect ran a command from the repository")
+        return json.loads(r.stdout)["git"]
+
+    def test_fsmonitor(self) -> None:
+        git(self.root, "config", "core.fsmonitor", self.command)
+        self.assertIs(self.inspect_git()["is_repo"], True)
+
+    def test_filter_drivers(self) -> None:
+        (self.root / ".gitattributes").write_text("*.md filter=a=b.c\n")
+        self.commit(self.root)
+        for key in ("clean", "process"):
+            with self.subTest(key=key):
+                git(self.root, "config", "--file", ".git/config", f"filter.a=b.c.{key}", self.command)
+                self.make_stale(self.root / "README.md")
+                self.assertEqual(self.inspect_git()["is_repo"], True)
+
+    def test_filter_driver_in_a_submodule(self) -> None:
+        sub = self.root / "sub"
+        sub.mkdir()
+        git(sub, "init", "-q")
+        (sub / "a.txt").write_text("a\n")
+        (sub / ".gitattributes").write_text("*.txt filter=evil\n")
+        self.commit(sub)
+        self.commit(self.root)  # records sub as a gitlink
+        self.assertIs(self.inspect_git()["dirty"], False)
+        git(sub, "config", "filter.evil.clean", self.command)
+        self.make_stale(sub / "a.txt")
+        self.inspect_git()
+        (sub / "a.txt").write_text("changed\n")
+        self.assertIs(self.inspect_git()["dirty"], True)  # changes in a submodule still count
+
+    def test_index_hook_and_index_untouched(self) -> None:
+        hook = self.root / ".git/hooks/post-index-change"
+        hook.parent.mkdir(exist_ok=True)
+        hook.write_text(f"#!/bin/sh\n{self.command}\n")
+        hook.chmod(0o755)
+        self.make_stale(self.root / "README.md")
+        before = (self.root / ".git/index").read_bytes()
+        self.assertIs(self.inspect_git()["dirty"], False)
+        self.assertEqual((self.root / ".git/index").read_bytes(), before, "inspect is read-only")
+
+    def test_lazy_fetch_of_a_partial_clone(self) -> None:
+        head = git(self.root, "rev-parse", "HEAD").strip()
+        for key, value in {
+            "core.repositoryformatversion": "1",
+            "extensions.partialClone": "o",
+            "remote.o.promisor": "true",
+            "remote.o.url": self.root.as_posix(),
+            "remote.o.uploadpack": self.command,
+        }.items():
+            git(self.root, "config", key, value)
+        obj = self.root / ".git/objects" / head[:2] / head[2:]
+        obj.chmod(0o600)
+        obj.unlink()
+        self.assertIs(self.inspect_git()["dirty"], True)  # git status fails: never report "clean"
+
+    def test_bare_repository_inside_a_clone(self) -> None:
+        """Unlike .git/config, this one survives `git clone`: the files are ordinary tracked files."""
+        inner = self.root / "inner"
+        shutil.copytree(self.root / ".git", inner)
+        git(self.root, "config", "--file", "inner/config", "core.bare", "false")
+        git(self.root, "config", "--file", "inner/config", "core.worktree", ".")
+        git(self.root, "config", "--file", "inner/config", "core.fsmonitor", self.command)
+        git(self.root, "config", "--file", "inner/config", "filter.evil.clean", self.command)
+        self.assertIs(self.inspect_git(inner)["is_repo"], False)
+
+
 class AC3TypeScriptProject(AcceptanceBase):
     """AC-3/AC-5: TypeScript project adopts eqk; an injected type error is caught."""
 
