@@ -14,7 +14,7 @@ test_non_utf8_ini_does_not_crash (tests.test_unit.Detect.test_non_utf8_ini_does_
 test_broken_configs_warn_outside_configs (tests.test_unit.DetectWarnings.test_broken_configs_warn_outside_configs) ... ok
 test_no_warnings_key_is_empty_list (tests.test_unit.DetectWarnings.test_no_warnings_key_is_empty_list) ... ok
 test_without_tomllib_pyproject_is_reported_as_unvalidated (tests.test_unit.DetectWarnings.test_without_tomllib_pyproject_is_reported_as_unvalidated)
-ci-3: on Python < 3.11 the header-scan fallback cannot tell a broken pyproject.toml. ... ok
+ci-3: on Python 3.10 the header-scan fallback cannot tell a broken pyproject.toml. ... ok
 test_truncated_scan_warns_and_reaches_report (tests.test_unit.FileScanCap.test_truncated_scan_warns_and_reaches_report) ... ok
 test_not_run_pass_rejected (tests.test_unit.Invariants.test_not_run_pass_rejected) ... ok
 test_not_run_with_verdict_rejected (tests.test_unit.Invariants.test_not_run_with_verdict_rejected) ... ok
@@ -80,7 +80,7 @@ test_ruff_config_error_is_unknown (tests.test_acceptance.ToolErrorIsNotAVerdict.
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 71 tests in 26.716s
+Ran 71 tests in 26.834s
 
 OK
 unittest exit=0

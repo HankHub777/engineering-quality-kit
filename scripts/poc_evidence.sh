@@ -21,7 +21,10 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 cp -R "$KIT/examples/python-existing" "$TMP/repo"
 git -C "$TMP/repo" init -q -b main && git -C "$TMP/repo" add -A
 git -C "$TMP/repo" -c user.name=poc -c user.email=poc@example.invalid commit -qm init
-eqk() { python3 -m eqk "$@" "$TMP/repo"; }
+# Resolved once: scenario 03 shrinks PATH to hide the tools, and must still run eqk on the
+# same (supported) Python, not on the system python3 in /usr/bin.
+PY="$(command -v python3)"
+eqk() { "$PY" -m eqk "$@" "$TMP/repo"; }
 eqk apply --profile python-data --yes > /dev/null
 git -C "$TMP/repo" add -A && git -C "$TMP/repo" -c user.name=poc -c user.email=poc@example.invalid commit -qm "adopt eqk"
 eqk verify > "$OUT/01-pass.txt"; echo "exit=$?" >> "$OUT/01-pass.txt"
