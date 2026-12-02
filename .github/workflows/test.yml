@@ -13,8 +13,6 @@ jobs:
   test:
     name: ${{ matrix.os }} / py${{ matrix.python }}
     runs-on: ${{ matrix.os }}
-    # Windows passes but stays informational (not a required check) until the owner decides.
-    continue-on-error: ${{ matrix.informational }}
     strategy:
       fail-fast: false
       # Linux jobs removed at the owner's request (not needed for now). To restore them:
@@ -22,11 +20,9 @@ jobs:
       # build in actions/setup-python).
       matrix:
         include:
-          - {os: macos-latest, python: "3.12", informational: false}
-          - {os: macos-latest, python: "3.9", informational: false}
-          - os: windows-latest
-            python: "3.12"
-            informational: true
+          - {os: macos-latest, python: "3.12"}
+          - {os: macos-latest, python: "3.9"}
+          - {os: windows-latest, python: "3.12"}
     defaults:
       run:
         shell: bash
@@ -62,14 +58,19 @@ jobs:
           { markdownlint-cli2 --help || true; } | head -1
 
       # "A skip is not a pass": a tool missing on the runner must not silently skip its
-      # acceptance test. Enforced on required jobs only (symlink/signal tests skip on Windows).
+      # acceptance test. The only allowed skips are POSIX-only tests (signals, process
+      # groups, fork) on Windows; any other skip fails the job.
       - name: Tests
         run: |
           set -o pipefail
           python -m unittest -v tests.test_unit tests.test_acceptance 2>&1 | tee "$RUNNER_TEMP/unittest.txt"
-          if [ "${{ matrix.informational }}" != "true" ] && grep -q "skipped=" "$RUNNER_TEMP/unittest.txt"; then
-            echo "::error::tests were skipped on a required job"
-            grep -E "\.\.\. skipped" "$RUNNER_TEMP/unittest.txt"
+          skips=$(grep -E "\.\.\. skipped" "$RUNNER_TEMP/unittest.txt" || true)
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            skips=$(printf '%s\n' "$skips" | grep -v "skipped 'needs POSIX" || true)
+          fi
+          if [ -n "$skips" ]; then
+            echo "::error::tests were skipped"
+            printf '%s\n' "$skips"
             exit 1
           fi
 

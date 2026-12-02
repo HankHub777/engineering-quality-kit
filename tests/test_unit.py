@@ -466,7 +466,7 @@ class VerifyReadsConfigSafely(TempRepo):
 
     def test_eqk_json_symlink_to_fifo(self) -> None:
         if not hasattr(os, "mkfifo"):
-            self.skipTest("needs os.mkfifo")
+            self.skipTest("needs POSIX os.mkfifo")
         fifo = self.base / "pipe"
         os.mkfifo(fifo)
         (self.root / ".quality").mkdir()
