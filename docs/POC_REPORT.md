@@ -148,9 +148,9 @@ R-5 (measured, no change): `quality_dir_safe` takes a median of 22 ms, 118 ms an
 for 10,000, 50,000 and 200,000 files in `.quality/cache` (Apple M5, macOS 26.6.2, Python
 3.12.10, 5 runs); 0.2 ms for a real mypy + ruff cache (37 files).
 
-Evidence note: scenario 03 (`PATH=/usr/bin:/bin`) runs eqk under macOS's system Python
-3.9.6, so [03-incomplete-unavailable.json](poc-evidence/03-incomplete-unavailable.json) now
-carries the ci-3 warning "pyproject.toml was not validated".
+Evidence note: scenario 03 (`PATH=/usr/bin:/bin`) used to run eqk under macOS's system
+Python 3.9.6 because `python3` was resolved from the reduced PATH. The evidence script now
+resolves the interpreter once, so every scenario runs on the same supported Python.
 
 ### Reviewer decisions on round 3
 
@@ -160,14 +160,19 @@ carries the ci-3 warning "pyproject.toml was not validated".
 - R-8: the hash definition changed, not the profiles, so no version is bumped.
 - R-5: measure only; stopping the walk at `cache/` would weaken the "no symlink anywhere in
   `.quality`" rule and needs a decision. Not needed at the measured cost.
+- Windows is a full CI job (no `continue-on-error`); only POSIX-only tests may skip there.
+  Making the checks required in branch protection is the owner's action.
+- Python 3.9 support ends: `requires-python >= 3.10`; CI tests 3.10 and 3.12.
+- Linux CI comes back only after all other work is done.
+- F-1 and F-2 (see the round-3 review) are fixed in a later round.
 
 ## Not verified (honest gaps)
 
 - Linux: not in CI (removed at the owner's request for now). Ubuntu 3.12 passed once on
   an intermediate CI run (`ubuntu-latest`, run 46563135207), which is not a standing check.
-- Windows: the CI job passes but is informational, not required. Repo-venv lookup
-  includes `Scripts/` but is untested; Ctrl+C handling on Windows is untested.
-- Python 3.10 and 3.11 (CI runs 3.9 and 3.12 only).
+- Windows: a full CI job (Python 3.12 only). Repo-venv lookup includes `Scripts/` but is
+  untested; Ctrl+C handling on Windows is untested.
+- Python 3.11 (CI runs 3.10 and 3.12 only). Python 3.9 is no longer supported.
 - Real-world repos: only the 4 bundled examples. No monorepo, no repo with both
   Python and TS, no repo with broken/partial config.
 - `ts.lint` (ESLint) and `docs.vale` executed paths — only their `not_applicable` paths ran.

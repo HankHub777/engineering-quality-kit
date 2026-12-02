@@ -30,6 +30,9 @@
   outputs (`.quality/evidence|reports|cache`) stay on disk; a later `apply` treats them as
   pre-existing and `revert` then keeps them (this fails toward keeping data). Remove them
   with `git clean -fdX .quality` (capital `-X` removes only ignored files) or by hand.
+- **A failed `apply` can look applied.** If `apply` fails while creating a file (not while
+  writing it), a second `apply` says "already applied"; run `eqk revert`, then apply again.
+  Planned for a later round (F-1).
 - **Run outputs accumulate.** Each `verify` adds `.quality/evidence/<run_id>/` and two
   report files; nothing removes them. Remove old ones with `git clean -fdX .quality` or by
   hand. The `.quality` symlink check walks them all (about 0.1 s per 50,000 files, R-5).

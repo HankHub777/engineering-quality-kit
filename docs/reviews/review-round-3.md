@@ -192,11 +192,16 @@ Open findings (not fixed):
 - **F-3** (info): Ctrl+C on Windows uses the same tree kill but is untested; Windows has no
   "killed by a signal → unknown" rule.
 
-Questions for the owner:
+Owner decisions (2026-12-02), applied in PR #5:
 
-1. Make the macOS CI jobs required status checks (branch protection)? Also Windows, now
-   that it passes?
-2. Keep `requires-python = ">=3.9"`? 3.9 is end-of-life (October 2025), CI only has 3.9.13,
-   and newer pytest/mypy no longer support it.
-3. Restore the Linux jobs later? Ubuntu 3.12 passed once during step 1.
-4. Fix F-1 and F-2 in a later round, or accept them?
+1. **Include Windows.** The Windows job is a full job (`continue-on-error` removed). One skip
+   rule for all jobs: any skip fails, except tests skipped as "needs POSIX …" on Windows.
+   Making the three checks required in branch protection is the owner's action.
+2. **End Python 3.9 support.** `requires-python >= 3.10`, ruff `target-version = "py310"`
+   (no new findings), CI tests macOS 3.10 instead of 3.9 with the same tool pins everywhere.
+   README, SKILL.md and the ADR updated. The evidence script now runs every scenario on the
+   same interpreter (scenario 03 had been running on the system Python 3.9.6).
+3. **Linux** CI comes back only after all other work is done.
+4. **F-1 and F-2** are fixed in a later round; F-1 is listed in LIMITATIONS.
+
+Note: Python 3.10 itself reached end-of-life in October 2026.
