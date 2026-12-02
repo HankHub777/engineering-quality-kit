@@ -174,8 +174,8 @@ class ApplyPartialFailure(TempRepo):
         adoption.revert(self.root)
         self.assertFalse(first.exists())
 
-    def test_file_failing_after_create_is_recorded_and_kept(self) -> None:
-        """N-3: open('x') succeeds but the write fails: the file is in the manifest, revert keeps it."""
+    def fail_write_midway(self) -> str:
+        """open('x') succeeds, half the content is written, then the write fails. Returns the path."""
 
         class FailingWrite:
             def __init__(self, fh):  # type: ignore[no-untyped-def]
@@ -188,7 +188,8 @@ class ApplyPartialFailure(TempRepo):
                 self.fh.close()
                 return False
 
-            def write(self, _data: str) -> int:
+            def write(self, data: str) -> int:
+                self.fh.write(data[: len(data) // 2])
                 raise OSError("disk full")
 
         def failing_open(file, mode="r", *args, **kwargs):  # type: ignore[no-untyped-def]
@@ -202,9 +203,34 @@ class ApplyPartialFailure(TempRepo):
         self.assertEqual(len(manifest["created"]), 1)
         rel = manifest["created"][0]["path"]
         self.assertTrue((self.root / rel).exists())
+        return rel
+
+    def test_file_failing_after_create_is_recorded_and_removed(self) -> None:
+        """N-3 + R-2: the half-written file is in the manifest; revert removes it (provably untouched)."""
+        before = tree(self.root)
+        rel = self.fail_write_midway()
+        res = adoption.revert(self.root)
+        self.assertTrue(res["complete"], res)
+        self.assertEqual(res["removed"], [rel])
+        self.assertEqual(tree(self.root), before)
+
+    def test_partial_file_changed_since_is_kept(self) -> None:
+        """R-2: something was added to the partial file after the failed apply: keep it."""
+        rel = self.fail_write_midway()
+        with open(self.root / rel, "a", encoding="utf-8") as fh:
+            fh.write("# mine\n")
         res = adoption.revert(self.root)
         self.assertFalse(res["complete"])
         self.assertEqual([k["path"] for k in res["kept"]], [rel])
+        self.assertIn("partially written by a failed apply", res["kept"][0]["reason"])
+
+    def test_reapply_after_failed_apply_says_clean_up(self) -> None:
+        """R-2: apply after a failed apply points at revert, not at 'already applied'."""
+        self.fail_write_midway()
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            code = cli.main(["apply", "--profile", "minimal", "--yes", str(self.root)])
+        self.assertEqual(code, 4)
+        self.assertIn("a previous apply failed partway", err.getvalue())
 
     def test_recorded_hash_matches_written_bytes_for_every_template(self) -> None:
         (self.root / "a.py").write_text("x = 1\n")
