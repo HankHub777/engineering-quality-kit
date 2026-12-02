@@ -12,8 +12,9 @@ if sys.version_info < (3, 11):  # noqa: UP036  (deliberate: runs on old Pythons)
 
 # `python -m` puts the current directory, usually the repository being checked, first on the
 # import path: its json.py would be imported instead of Python's. Drop it, unless eqk itself is
-# there. This cannot stop what Python imports before this line (importlib.py, types.py,
-# warnings.py, or an eqk/ folder in the repository): for an untrusted repository use the `eqk` command or `python -P -m eqk`.
+# there. This cannot stop what Python imports before this line (importlib, types, warnings and,
+# depending on the version, a few more), or an eqk/ folder in the repository: for an untrusted
+# repository use the `eqk` command or `python -P -m eqk`.
 _home = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 _cwd = os.path.realpath(os.getcwd())
 if _cwd != _home:

@@ -247,8 +247,10 @@ Without the fix, `python -m eqk inspect .` imported `argparse`, `json`, `traceba
 
 - **G-5** was wider than the finding: six routes, not one, and one of them needs no special
   `.git/config` from outside.
-- **G-6**: step 2 said eqk starts too late to prevent this. That holds only for `importlib`,
-  `types`, `warnings` and a folder named `eqk`. With `-P` a test plants every standard-library
+- **G-6**: step 2 said eqk starts too late to prevent this. That holds only for the modules
+  Python's `-m` start-up imports itself, and for a folder named `eqk`. Which modules depends on
+  the version: `importlib`, `types` and `warnings` everywhere, plus `functools` on 3.11, which
+  the first CI run showed (run 46834055667, both 3.11 jobs). With `-P` a test plants every standard-library
   name and `eqk`, and none is imported.
 
 ### Step 2b: open points

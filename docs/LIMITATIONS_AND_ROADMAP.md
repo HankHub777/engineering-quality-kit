@@ -28,9 +28,9 @@
   pre-existing and `revert` then keeps them (this fails toward keeping data). Remove them
   with `git clean -fdX .quality` (capital `-X` removes only ignored files) or by hand.
 - **`python -m eqk` without `-P` is not safe inside an untrusted repo.** eqk drops the
-  current directory from the import path, but Python imports `importlib`, `types` and
-  `warnings` before eqk starts, and a folder named `eqk` in the repo would win. Use the
-  installed `eqk` command or `python -P -m eqk` (G-6).
+  current directory from the import path, but Python imports `importlib`, `types`, `warnings`
+  and, depending on the version, a few more (3.11: `functools`) before eqk starts, and a folder
+  named `eqk` in the repo would win. Use the installed `eqk` command or `python -P -m eqk` (G-6).
 - **Safe git calls need git 2.38 or newer.** Older versions ignore `safe.bareRepository`, so a
   bare repository hidden in a cloned folder can still name commands when that folder itself is
   inspected (G-5).

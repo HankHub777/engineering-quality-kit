@@ -390,10 +390,11 @@ class UnsupportedPython(unittest.TestCase):
 class ImportsFromCurrentDirectory(TempRepo):
     """G-6: starting eqk inside a repository does not import the repository's files."""
 
-    # What eqk itself imports. Python's -m machinery imports a few more (importlib, types,
-    # warnings) before eqk starts; only -P or the installed `eqk` command prevents those.
+    # What eqk itself imports, without the modules that Python's -m machinery imports before eqk
+    # starts (importlib, types, warnings; on 3.11 also functools). Only -P or the installed `eqk`
+    # command protects against those: see the second test.
     EQK_IMPORTS = frozenset(
-        "argparse configparser datetime difflib fnmatch functools hashlib json re secrets shutil "
+        "argparse configparser datetime difflib fnmatch hashlib json re secrets shutil "
         "signal subprocess tempfile tomllib traceback typing".split()
     )
 
