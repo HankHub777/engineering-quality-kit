@@ -29,19 +29,22 @@ pipx install git+https://github.com/HankHub777/engineering-quality-kit.git
 uv tool install git+https://github.com/HankHub777/engineering-quality-kit.git
 ```
 
-Both also accept a local path to a clone. Then use `eqk …` in place of `python -m eqk …`.
+Both also accept a local path to a clone.
 
-Alternative, from source: clone this repo and run `python -m eqk …` from it, or set
-`PYTHONPATH` to it. On an unsupported Python, `python -m eqk` stops with exit 4 and says so.
+Alternative, from source: clone this repo and run `python -m eqk … PATH` from the clone. From
+any other folder, set `PYTHONPATH` to the clone and run `python -P -m eqk …`. **Keep the `-P`
+when you are inside a repository you do not trust**: without it, Python looks for modules in
+the current folder first and can run files from that repository before eqk starts. On an
+unsupported Python, `python -m eqk` stops with exit 4 and says so.
 
 ## Quick start
 
 ```bash
-python -m eqk inspect PATH                         # read-only
-python -m eqk plan    PATH --profile python-data   # what would change (diff), nothing written
-python -m eqk apply   PATH --profile python-data --yes
-python -m eqk verify  PATH                         # report -> PATH/.quality/reports/latest.json
-python -m eqk revert  PATH                         # remove exactly what apply created
+eqk inspect PATH                         # read-only
+eqk plan    PATH --profile python-data   # what would change (diff), nothing written
+eqk apply   PATH --profile python-data --yes
+eqk verify  PATH                         # report -> PATH/.quality/reports/latest.json
+eqk revert  PATH                         # remove exactly what apply created
 ```
 
 | Exit code | Meaning |

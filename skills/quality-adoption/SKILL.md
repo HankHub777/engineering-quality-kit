@@ -2,8 +2,8 @@
 name: quality-adoption
 description: Add, check, or remove lint/type/test quality gates in a Python, TypeScript or docs repository using engineering-quality-kit (eqk), with evidence-backed results. Use when asked to "set up quality checks", "add linting/tests to this repo", "is this repo passing its checks", or to adopt quality tooling in an existing project without breaking its setup. Not for writing the tests themselves or fixing the lint findings.
 metadata:
-  version: 0.1.1
-  requires: eqk >= 0.1.0 (python -m eqk), Python 3.11+
+  version: 0.1.2
+  requires: eqk >= 0.1.0, Python 3.11+
 ---
 
 # Quality adoption
@@ -32,12 +32,15 @@ the evidence honestly.
 
 ## Commands
 
+If `eqk` is not installed, use `python -P -m eqk` instead. Never drop the `-P`: without it,
+Python can run files from the repository you are checking before eqk starts.
+
 ```bash
-python -m eqk inspect [PATH] [--json]
-python -m eqk plan    [PATH] --profile {minimal|python-data|typescript-web|docs} [--json]
-python -m eqk apply   [PATH] --profile NAME --yes
-python -m eqk verify  [PATH] [--profile NAME] [--skip ids] [--only ids] [--json]
-python -m eqk revert  [PATH]
+eqk inspect [PATH] [--json]
+eqk plan    [PATH] --profile {minimal|python-data|typescript-web|docs} [--json]
+eqk apply   [PATH] --profile NAME --yes
+eqk verify  [PATH] [--profile NAME] [--skip ids] [--only ids] [--json]
+eqk revert  [PATH]
 ```
 
 Exit codes: 0 pass · 1 gate failed · 2 incomplete · 3 not applied · 4 usage/state error ·

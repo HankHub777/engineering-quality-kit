@@ -387,6 +387,33 @@ class UnsupportedPython(unittest.TestCase):
         self.assertIn("eqk ", r.stdout)
 
 
+class ImportsFromCurrentDirectory(TempRepo):
+    """G-6: starting eqk inside a repository does not import the repository's files."""
+
+    # What eqk itself imports. Python's -m machinery imports a few more (importlib, types,
+    # warnings) before eqk starts; only -P or the installed `eqk` command prevents those.
+    EQK_IMPORTS = frozenset(
+        "argparse configparser datetime difflib fnmatch functools hashlib json re secrets shutil "
+        "signal subprocess tempfile tomllib traceback typing".split()
+    )
+
+    def inspect_here(self, *flags: str, planted: frozenset[str]) -> None:
+        marker = self.base / "imported"
+        for name in planted:
+            (self.root / f"{name}.py").write_text(f"open({str(marker)!r}, 'a').write({name!r} + ' ')\n")
+        env = dict(os.environ, PYTHONPATH=str(KIT), PYTHONDONTWRITEBYTECODE="1")
+        cmd = [sys.executable, *flags, "-m", "eqk", "inspect", "."]
+        r = subprocess.run(cmd, cwd=self.root, capture_output=True, text=True, env=env, timeout=60)
+        self.assertFalse(marker.exists(), marker.read_text() if marker.exists() else "")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_python_m_does_not_import_what_eqk_needs_from_the_repo(self) -> None:
+        self.inspect_here(planted=self.EQK_IMPORTS)
+
+    def test_safe_path_flag_protects_against_every_name(self) -> None:
+        self.inspect_here("-P", planted=sys.stdlib_module_names | {"eqk"})
+
+
 class ArgparseExitCodes(unittest.TestCase):
     """N-1: bad command-line arguments exit 4, never 2 ("incomplete")."""
 
