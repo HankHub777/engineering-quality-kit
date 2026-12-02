@@ -152,6 +152,10 @@ def run_check(
                 for pipe in (p.stdout, p.stderr):
                     if pipe is not None:
                         pipe.close()
+                try:
+                    p.wait(timeout=1)  # reap the killed child here, not when Popen is collected
+                except subprocess.TimeoutExpired:
+                    pass
                 r["limitations"].append(
                     "output after the timeout could not be fully collected; a descendant process may still be running"
                 )
