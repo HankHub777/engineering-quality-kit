@@ -41,7 +41,8 @@ python -m eqk revert  [PATH]
 ```
 
 Exit codes: 0 pass · 1 gate failed · 2 incomplete · 3 not applied · 4 usage/state error ·
-5 internal eqk error (report it as an eqk bug, never as a quality result).
+5 internal eqk error (report it as an eqk bug, never as a quality result) ·
+130 in a shell (−2 from `subprocess`) interrupted by Ctrl+C: no report was written.
 
 ## Choosing a profile
 

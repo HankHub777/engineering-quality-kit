@@ -3,6 +3,8 @@
 Exit codes: 0 ok/pass · 1 quality gate failed · 2 incomplete (some gate has no evidence)
             3 not applied (missing --yes) · 4 usage / state error (incl. invalid arguments)
             5 internal error (eqk bug)
+            interrupted (Ctrl+C): eqk ends by SIGINT itself (shell 130, subprocess -2); the
+            tool's process group is stopped and no report is written
 """
 
 from __future__ import annotations
