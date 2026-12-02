@@ -184,12 +184,21 @@ _SECRET_RE = re.compile(
 _TOKEN_SHAPES = re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16})\b")
 
 
+def _path_re(path: str, windows: bool) -> re.Pattern[str]:
+    """Match `path` as tools print it. Windows paths are case-insensitive and appear with either
+    separator, doubled inside Python string literals."""
+    if not windows:
+        return re.compile(re.escape(path))
+    return re.compile(r"[\\/]+".join(re.escape(part) for part in re.split(r"[\\/]+", path)), re.IGNORECASE)
+
+
 def redact(text: str, root: Path) -> str:
     """Strip local paths and obvious credentials before anything is written to a report."""
+    windows = sys.platform == "win32"
     for p in {str(root), str(root.resolve())}:
-        text = text.replace(p, "<repo>")
+        text = _path_re(p, windows).sub("<repo>", text)
     home = str(Path.home())
     if home and home != "/":
-        text = text.replace(home, "~")
+        text = _path_re(home, windows).sub("~", text)
     text = _SECRET_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}<redacted>", text)
     return _TOKEN_SHAPES.sub("<redacted>", text)

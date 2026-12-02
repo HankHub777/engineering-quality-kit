@@ -19,7 +19,7 @@ from pathlib import Path
 from unittest import mock
 
 from eqk import adoption, cli, inspection, profiles
-from eqk.util import UsageError, redact
+from eqk.util import UsageError, _path_re, redact
 from eqk import verify as verify_mod
 from eqk.verify import overall, validate_invariants
 
@@ -752,12 +752,20 @@ class WindowsPaths(TempRepo):
         ):
             self.assertTrue(verify_mod.LOCATION_RE.search(line), line)
 
+    def test_path_spellings(self) -> None:
+        path = r"C:\Users\Me\my.repo"
+        spellings = (path, "C:/Users/Me/my.repo", path.lower(), path.upper(), path.replace("\\", "\\\\"))
+        for spelling in spellings:
+            with self.subTest(spelling=spelling):
+                self.assertEqual(_path_re(path, windows=True).sub("<repo>", f"{spelling}\\a.py"), "<repo>\\a.py")
+        self.assertIsNone(_path_re(path, windows=True).search(r"C:\Users\Me\myXrepo"))
+        self.assertIsNone(_path_re("/home/me/repo", windows=False).search("/home/ME/repo"))
+
     def test_redaction_on_windows(self) -> None:
         if sys.platform != "win32":
             self.skipTest("needs Windows paths")
         for base, want in ((self.root, "<repo>"), (Path.home(), "~")):
-            b = str(base)
-            for spelling in (b, b.replace("\\", "/"), b.lower(), b.upper(), b.replace("\\", "\\\\")):
+            for spelling in (str(base), base.as_posix(), str(base).lower(), repr(str(base))[1:-1]):
                 with self.subTest(spelling=spelling):
                     self.assertEqual(redact(f"at {spelling} end", self.root), f"at {want} end")
 
