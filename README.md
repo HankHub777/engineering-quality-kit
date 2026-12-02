@@ -92,7 +92,7 @@ schema/             quality-result.v0.1.schema.json — the data contract
 skills/quality-adoption/   Agent Skill + eval cases
 examples/           python-new, python-existing, typescript-web, docs-basic
 tests/              unit + P0 acceptance tests (real tools, temp git repos)
-scripts/poc_evidence.sh    regenerates docs/poc-evidence/
+scripts/poc_evidence.py    regenerates docs/poc-evidence/
 docs/               ADRs, tool survey, PoC report, limitations, roadmap
 ```
 

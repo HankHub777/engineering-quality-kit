@@ -12,7 +12,7 @@
 - Test: `python -m unittest -v tests.test_unit tests.test_acceptance` (needs ruff,
   pytest, mypy, tsc, npm, markdownlint-cli2 on PATH; missing ones skip).
 - Self-check: `python -m eqk verify --profile python-data --out /tmp/eqk-self .`
-- After changing behaviour, regenerate evidence: `scripts/poc_evidence.sh`, and
+- After changing behaviour, regenerate evidence: `python scripts/poc_evidence.py`, and
   update `docs/POC_REPORT.md` with what changed.
 - **Python support policy.** eqk supports every CPython version that is still maintained
   upstream (see devguide.python.org/versions). When a version reaches end of life, the next
