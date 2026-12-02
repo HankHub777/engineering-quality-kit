@@ -624,27 +624,58 @@ class Profiles(unittest.TestCase):
             for sc in p.get("scaffold", []):
                 self.assertTrue(profiles.template(sc["template"]))
 
-    # N-4: (version, sha256 of the verdict-relevant fields of the RESOLVED checks).
+    # N-4 / R-8: (version, sha256 of the verdict-relevant content of the RESOLVED profile): the
+    # checks' verdict fields and the scaffold, including each template's bytes (ruff.toml decides
+    # which lint rules run in a new repo).
     VERDICT_FIELDS = ("id", "tool", "args", "applies_to", "requires", "gate", "exit_codes")
+    SCAFFOLD_FIELDS = ("path", "applies_to", "skip_if", "template")
     PINNED = {
-        "docs": ("0.1.0", "33a990f7befe3233e3280db751e4eafadfb03134b9ada4e25405a243df6a02f4"),
-        "minimal": ("0.1.1", "19355170c9675ed7377dc4cbf35b750b68d61382d4e36ec6d05be5137578c0b6"),
-        "python-data": ("0.1.1", "b75bc97805b8dd581d14cf569c03d632c1d7bac02b74b732b70e80f52fc05e77"),
-        "typescript-web": ("0.1.1", "136c82aff8cd1b89ad42a4837989c3c7e411c7e2f5eac4a79a317d772df2ade5"),
+        "docs": ("0.1.0", "0c90dfaa1e0279a16ed671f37b717e26affe2a983169300a2702792852cc1bd1"),
+        "minimal": ("0.1.1", "b26cc7b98d14770bc21cf25fbf9acfe718fa7d5079b4f180ee677e6b37d308da"),
+        "python-data": ("0.1.1", "dd1307c87ace96fb72098b9721f4a276b5ea2e025aedc73ec8e4f24997dabd16"),
+        "typescript-web": ("0.1.1", "8821fb6d5691548a35f7ac6e9029d917d9fcbc28a5fa95fa0fd7bc3d14625f3c"),
     }
+
+    @classmethod
+    def pin_digest(cls, pid: str) -> str:
+        p = profiles.load(pid)
+        payload = {
+            "checks": [{k: ch[k] for k in cls.VERDICT_FIELDS if k in ch} for ch in p["checks"]],
+            "scaffold": [
+                {
+                    **{k: sc[k] for k in cls.SCAFFOLD_FIELDS if k in sc},
+                    # the text apply writes (newline="\n"), so a CRLF checkout hashes the same
+                    "template_sha256": hashlib.sha256(profiles.template(sc["template"]).encode()).hexdigest(),
+                }
+                for sc in p.get("scaffold", [])
+            ],
+        }
+        return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
     def test_verdict_changes_bump_version(self) -> None:
         self.assertEqual(set(self.PINNED), set(profiles.list_ids()), "pin every profile")
         for pid, (version, digest) in self.PINNED.items():
-            p = profiles.load(pid)
-            checks = [{k: ch[k] for k in self.VERDICT_FIELDS if k in ch} for ch in p["checks"]]
-            actual = hashlib.sha256(json.dumps(checks, sort_keys=True).encode()).hexdigest()
             self.assertEqual(
-                (p["version"], actual),
+                (profiles.load(pid)["version"], self.pin_digest(pid)),
                 (version, digest),
-                f"profile {pid!r}: its verdict-relevant checks or version changed. If verdicts can change, "
-                f"bump the version of {pid!r} and of every profile that extends it, then update PINNED.",
+                f"profile {pid!r}: its verdict-relevant checks, scaffold templates or version changed. If "
+                f"verdicts can change, bump the version of {pid!r} and of every profile that extends it, then "
+                f"update PINNED.",
             )
+
+    def test_template_change_breaks_the_pin(self) -> None:
+        """R-8: a one-character edit to a scaffold template must fail the pin."""
+        with tempfile.TemporaryDirectory() as d:
+            copy = Path(d)
+            for f in (f for f in profiles.TEMPLATE_DIR.iterdir() if f.is_file()):
+                (copy / f.name).write_bytes(f.read_bytes())
+            for name, pid in (("ruff.toml", "python-data"), ("markdownlint.jsonc", "docs")):
+                f = copy / name
+                original = f.read_text()
+                f.write_text(original[:-2] + "x" + original[-1:])  # one character changed
+                with mock.patch.object(profiles, "TEMPLATE_DIR", copy):
+                    self.assertNotEqual(self.pin_digest(pid), self.PINNED[pid][1], name)
+                f.write_text(original)
 
     def test_extends(self) -> None:
         ids = {ch["id"] for ch in profiles.load("python-data")["checks"]}
