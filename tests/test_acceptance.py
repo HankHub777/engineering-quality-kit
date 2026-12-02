@@ -213,6 +213,52 @@ class NonUtf8Console(AcceptanceBase):
         self.assertEqual(latest_report(self.root)["overall"]["status"], "fail")
 
 
+class PlantedExecutables(AcceptanceBase):
+    """G-2: a program in the repo root is never run or chosen in place of the one on PATH."""
+
+    example = "python-existing"
+
+    def plant(self, name: str) -> None:
+        if sys.platform == "win32":
+            src = Path(os.environ["SystemRoot"], "System32", "whoami.exe")
+            shutil.copy(src, self.root / f"{name}.exe")
+        else:
+            f = self.root / name
+            f.write_text("#!/bin/sh\necho planted\n")
+            f.chmod(0o755)
+
+    def run_in_repo(self, *argv: str, empty_path_entry: bool = False) -> str:
+        """Run Python with the repo as current directory, as a user in a checkout would."""
+        env = dict(os.environ, PYTHONPATH=str(KIT), PYTHONDONTWRITEBYTECODE="1")
+        if empty_path_entry:  # on POSIX an empty PATH entry means the current directory
+            env["PATH"] = os.pathsep + env["PATH"]
+        r = subprocess.run([sys.executable, *argv], cwd=self.root, capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def test_planted_git_is_not_run(self) -> None:
+        self.plant("git")
+        for empty in (False, True):
+            with self.subTest(empty_path_entry=empty):
+                info = json.loads(self.run_in_repo("-m", "eqk", "inspect", "--json", ".", empty_path_entry=empty))
+                self.assertIs(info["git"]["is_repo"], True, info["git"])
+
+    def test_planted_tool_is_not_chosen(self) -> None:
+        need("ruff")
+        self.plant("ruff")
+        code = "from pathlib import Path; from eqk.util import resolve_tool; print(*resolve_tool('ruff', Path.cwd()), sep='|')"
+        for venv in (False, True):  # an empty venv must not make the current directory count as "repo-venv"
+            if venv:
+                (self.root / ".venv/bin").mkdir(parents=True)
+                (self.root / ".venv/Scripts").mkdir(parents=True)
+            for empty in (False, True):
+                with self.subTest(venv=venv, empty_path_entry=empty):
+                    found, source = self.run_in_repo("-c", code, empty_path_entry=empty).strip().split("|")
+                    self.assertEqual(source, "PATH")
+                    self.assertTrue(os.path.isabs(found), found)
+                    self.assertFalse(Path(found).resolve().is_relative_to(self.root.resolve()), found)
+
+
 class AC3TypeScriptProject(AcceptanceBase):
     """AC-3/AC-5: TypeScript project adopts eqk; an injected type error is caught."""
 
