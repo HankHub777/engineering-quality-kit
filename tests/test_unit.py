@@ -509,6 +509,49 @@ class VerifyReadsConfigSafely(TempRepo):
         self.assertIn(r.returncode, (0, 1, 2), r.stderr)
 
 
+class AtomicReports(TempRepo):
+    """R-11: a reader never sees a half-written report; a reader holding it open only delays it."""
+
+    def run_verify(self, failures: int) -> tuple[Path, int]:
+        """verify() while the first `failures` calls of os.replace are refused (Windows: file open)."""
+        real, calls = os.replace, {"n": 0}
+
+        def flaky(src, dst):  # type: ignore[no-untyped-def]
+            calls["n"] += 1
+            self.assertEqual(Path(src).parent, Path(dst).parent)  # same directory: rename is atomic
+            json_or_md = Path(src).read_text(encoding="utf-8")
+            self.assertTrue(json_or_md.endswith("\n"), "replaced before the content was complete")
+            if calls["n"] <= failures:
+                raise PermissionError(13, "file is open in another process")
+            real(src, dst)
+
+        out = self.base / "out"
+        with mock.patch("eqk.verify.os.replace", side_effect=flaky), mock.patch("eqk.verify.time.sleep"):
+            try:
+                verify_mod.verify(self.root, "minimal", out=out)
+            finally:
+                self.calls = calls["n"]
+        return out / "reports", calls["n"]
+
+    def test_replace_is_retried_then_succeeds(self) -> None:
+        rdir, calls = self.run_verify(failures=2)
+        self.assertEqual(calls, 3 + 2)  # three report files, two refusals
+        self.assertEqual(sorted(f.suffix for f in rdir.iterdir()), [".json", ".json", ".md"])
+        json.loads((rdir / "latest.json").read_text(encoding="utf-8"))
+
+    def test_gives_up_without_leaving_a_temp_file(self) -> None:
+        with self.assertRaises(PermissionError):
+            self.run_verify(failures=1000)
+        self.assertEqual(self.calls, 6)  # one attempt and five retries
+        self.assertEqual(list((self.base / "out/reports").iterdir()), [])
+
+    def test_report_permissions_are_those_of_a_normal_file(self) -> None:
+        rdir, _ = self.run_verify(failures=0)
+        plain = self.base / "plain"
+        plain.write_text("x")
+        self.assertEqual((rdir / "latest.json").stat().st_mode, plain.stat().st_mode)
+
+
 RUN_CHECK_DRIVER = """
 import json, sys
 from pathlib import Path
