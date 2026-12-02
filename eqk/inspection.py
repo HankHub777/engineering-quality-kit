@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import configparser
 import json
+import sys
 from fnmatch import fnmatch
 from pathlib import Path
 
@@ -11,10 +12,10 @@ from . import profiles as profiles_mod
 from . import util
 from .util import git_state, resolve_tool, walk_files
 
-try:  # Python 3.11+
+if sys.version_info >= (3, 11):  # a version check (not try/except) so mypy on 3.9 accepts it
     import tomllib
-except ModuleNotFoundError:  # pragma: no cover - 3.9/3.10 fallback
-    tomllib = None  # type: ignore[assignment]
+else:  # pragma: no cover - 3.9/3.10 fallback
+    tomllib = None
 
 
 def _toml(path: Path) -> dict:
@@ -26,14 +27,15 @@ def _toml(path: Path) -> dict:
             return tomllib.loads(text)
         except tomllib.TOMLDecodeError:
             return {"__unparseable__": True}
-    # Fallback: only detect table headers we care about.
+    # Fallback (Python < 3.11): only detect table headers we care about. The file is not
+    # validated, so a broken one cannot be told apart; detect() says so.
     tool: dict = {}
     for line in text.splitlines():
         s = line.strip()
         for key in ("ruff", "mypy", "pytest"):
             if s.startswith(f"[tool.{key}"):
                 tool.setdefault(key, {})
-    return {"tool": tool}
+    return {"tool": tool, "__unvalidated__": True}
 
 
 def _ini_has(path: Path, section: str) -> bool:
@@ -116,6 +118,10 @@ def detect(root: Path) -> dict:
         warnings.append(f"file scan stopped at {len(files)} files; language/config detection may be incomplete")
     if pyproject.get("__unparseable__"):
         warnings.append("pyproject.toml could not be parsed; config detection may be incomplete")
+    if pyproject.get("__unvalidated__"):
+        warnings.append(
+            "pyproject.toml was not validated (Python < 3.11 has no tomllib); only [tool.*] table headers were detected"
+        )
     if pkg.get("__unparseable__"):
         warnings.append("package.json could not be parsed; npm test script detection may be incomplete")
 

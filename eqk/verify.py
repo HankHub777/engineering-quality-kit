@@ -8,6 +8,7 @@ import re
 import secrets
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -122,12 +123,20 @@ def run_check(
         )
 
         def kill_group() -> None:
-            if posix:
+            if sys.platform != "win32":  # sys.platform, not os.name: mypy narrows on it
                 try:
                     os.killpg(p.pid, signal.SIGKILL)
                 except OSError:
                     p.kill()
             else:
+                # No process groups: /T ends the tree (npm.cmd -> node), whose children
+                # otherwise keep the pipe open and the output is lost.
+                try:
+                    subprocess.run(
+                        ["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, timeout=10, check=False
+                    )
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
                 p.kill()
 
         try:

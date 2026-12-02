@@ -1,0 +1,86 @@
+# CI for eqk itself (not the CI generation for user repos deferred in ADR-0001 D7).
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / py${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    # Windows passes but stays informational (not a required check) until the owner decides.
+    continue-on-error: ${{ matrix.informational }}
+    strategy:
+      fail-fast: false
+      # Linux jobs removed at the owner's request (not needed for now). To restore them:
+      # ubuntu-latest / 3.12, and ubuntu-24.04 / 3.9 (ubuntu-latest, 26.04, has no 3.9
+      # build in actions/setup-python).
+      matrix:
+        include:
+          - {os: macos-latest, python: "3.12", informational: false}
+          - {os: macos-latest, python: "3.9", informational: false}
+          - os: windows-latest
+            python: "3.12"
+            informational: true
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      # Versions from docs/poc-evidence/environment.txt. pytest 9.2.0 and mypy 2.4.1 do not
+      # support Python 3.9, so the 3.9 jobs use the newest releases that do (pytest 8.4.2,
+      # mypy 1.19.1). jsonschema is not recorded there; 4.25.1 is the last for 3.9.
+      - name: Install tools
+        run: |
+          python -m pip install --upgrade pip
+          if [ "${{ matrix.python }}" = "3.9" ]; then
+            python -m pip install ruff==0.17.4 pytest==8.4.2 mypy==1.19.1 jsonschema==4.25.1
+          else
+            python -m pip install ruff==0.17.4 pytest==9.2.0 mypy==2.4.1 jsonschema==4.26.0
+          fi
+          npm install -g typescript@5.9.3 markdownlint-cli2@0.24.0
+
+      - name: Tool versions
+        run: |
+          python --version; ruff --version; pytest --version; mypy --version
+          node --version; npm --version; tsc --version
+          # --help exits 2 by design; with pipefail that would fail this step.
+          { markdownlint-cli2 --help || true; } | head -1
+
+      # "A skip is not a pass": a tool missing on the runner must not silently skip its
+      # acceptance test. Enforced on required jobs only (symlink/signal tests skip on Windows).
+      - name: Tests
+        run: |
+          set -o pipefail
+          python -m unittest -v tests.test_unit tests.test_acceptance 2>&1 | tee "$RUNNER_TEMP/unittest.txt"
+          if [ "${{ matrix.informational }}" != "true" ] && grep -q "skipped=" "$RUNNER_TEMP/unittest.txt"; then
+            echo "::error::tests were skipped on a required job"
+            grep -E "\.\.\. skipped" "$RUNNER_TEMP/unittest.txt"
+            exit 1
+          fi
+
+      - name: Lint, format, types
+        run: |
+          ruff check eqk tests
+          ruff format --check eqk tests
+          mypy eqk tests
+
+      - name: Self-check
+        run: python -m eqk verify --profile python-data --out "$RUNNER_TEMP/self" .
+
+      - name: Markdown lint
+        run: markdownlint-cli2 "**/*.md" "#node_modules"

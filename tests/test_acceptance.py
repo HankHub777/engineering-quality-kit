@@ -41,7 +41,10 @@ def eqk(root: Path, *args: str, env: dict | None = None) -> subprocess.Completed
     e = dict(os.environ if env is None else env)
     e["PYTHONPATH"] = str(KIT)
     e["PYTHONDONTWRITEBYTECODE"] = "1"
-    return subprocess.run([sys.executable, "-m", "eqk", *args, str(root)], capture_output=True, text=True, env=e)
+    r = subprocess.run([sys.executable, "-m", "eqk", *args, str(root)], capture_output=True, text=True, env=e)
+    if r.returncode == 5:  # an eqk bug: show its traceback, or CI logs only say "5 != 1"
+        sys.stderr.write(f"\n--- eqk {' '.join(args)} exited 5; stderr:\n{r.stderr}\n")
+    return r
 
 
 def git(root: Path, *args: str) -> str:
@@ -192,6 +195,24 @@ class AC2ExistingPythonProject(AcceptanceBase):
         self.assertEqual(check(rep, "py.lint")["result_status"], "pass")
 
 
+class NonUtf8Console(AcceptanceBase):
+    """W-1: a console that cannot encode the report's symbols (Windows cp1252) is not an eqk bug."""
+
+    example = "python-existing"
+
+    def test_failing_verify_on_cp1252_stdout_exits_1(self) -> None:
+        need("ruff", "pytest")
+        eqk(self.root, "apply", "--profile", "minimal", "--yes")
+        mod = self.root / "inventory/stock.py"
+        mod.write_text("import os\n" + mod.read_text())
+        env = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONPATH=str(KIT), PYTHONDONTWRITEBYTECODE="1")
+        cmd = [sys.executable, "-m", "eqk", "verify", str(self.root)]
+        r = subprocess.run(cmd, capture_output=True, encoding="cp1252", errors="strict", env=env)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("py.lint", r.stdout)
+        self.assertEqual(latest_report(self.root)["overall"]["status"], "fail")
+
+
 class AC3TypeScriptProject(AcceptanceBase):
     """AC-3/AC-5: TypeScript project adopts eqk; an injected type error is caught."""
 
@@ -294,32 +315,37 @@ class Timeout(AcceptanceBase):
         self.assertNotIn("b'", log)
         self.assertIn("started", log)
         pid = int((self.root / "child.pid").read_text())
-        alive = True
-        for _ in range(20):
-            try:
-                os.kill(pid, 0)
-            except ProcessLookupError:
-                alive = False
-                break
-            time.sleep(0.1)
-        if alive:
-            os.kill(pid, 9)
-        self.assertFalse(alive, "child process of a timed-out check is still running")
+        dead = wait_dead(pid)
+        if not dead:
+            kill_quietly(pid)
+        self.assertTrue(dead, "child process of a timed-out check is still running")
 
 
-def kill_quietly(pid: int, sig: int = signal.SIGKILL) -> None:
+def kill_quietly(pid: int, sig: int = getattr(signal, "SIGKILL", signal.SIGTERM)) -> None:  # no SIGKILL on Windows
     try:
         os.kill(pid, sig)
-    except (ProcessLookupError, PermissionError):
+    except OSError:  # already gone (Windows: WinError 87)
         pass
+
+
+def pid_alive(pid: int) -> bool:
+    """os.kill(pid, 0) is a liveness probe on POSIX only; on Windows it terminates the process."""
+    if os.name == "nt":
+        out = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"], capture_output=True, text=True
+        ).stdout
+        return f'"{pid}"' in out
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
 
 
 def wait_dead(pid: int, seconds: float = 2.0) -> bool:
     end = time.monotonic() + seconds
     while time.monotonic() < end:
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
+        if not pid_alive(pid):
             return True
         time.sleep(0.1)
     return False
@@ -332,7 +358,7 @@ class Interrupt(AcceptanceBase):
 
     def test_sigint_kills_tool_process_group(self) -> None:
         need("npm", "node")
-        if os.name != "posix":
+        if sys.platform == "win32":  # sys.platform so mypy on Windows skips the POSIX-only body
             self.skipTest("needs POSIX process groups and signals")
         hang = "require('fs').writeFileSync('child.pid', String(process.pid)); setTimeout(() => {}, 60000)"
         pkg = json.loads((self.root / "package.json").read_text())
