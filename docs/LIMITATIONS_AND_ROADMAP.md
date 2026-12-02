@@ -30,6 +30,9 @@
   outputs (`.quality/evidence|reports|cache`) stay on disk; a later `apply` treats them as
   pre-existing and `revert` then keeps them (this fails toward keeping data). Remove them
   with `git clean -fdX .quality` (capital `-X` removes only ignored files) or by hand.
+- **Run outputs accumulate.** Each `verify` adds `.quality/evidence/<run_id>/` and two
+  report files; nothing removes them. Remove old ones with `git clean -fdX .quality` or by
+  hand. The `.quality` symlink check walks them all (about 0.1 s per 50,000 files, R-5).
 
 ## Deliberately not built (per brief §10)
 
@@ -47,6 +50,7 @@ framework, auto merge/deploy, auto-install of tools.
 | Property-based (Hypothesis / fast-check) and contract / data-quality checks | A specific repo has a bug class these would have caught |
 | Biome for TS repos without ESLint | Repeated requests to add TS lint to new repos |
 | A/B evaluation of rules | ≥ 3 repos with history of eqk reports to compare |
+| Retention for `.quality/evidence` and `reports` (for example, keep the last N runs plus `latest.json`) | R-5 measurements or a user report show the growth matters |
 
 ## P2 candidates — start conditions
 
