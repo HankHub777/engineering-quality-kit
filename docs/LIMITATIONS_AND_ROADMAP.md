@@ -27,6 +27,11 @@
   outputs (`.quality/evidence|reports|cache`) stay on disk; a later `apply` treats them as
   pre-existing and `revert` then keeps them (this fails toward keeping data). Remove them
   with `git clean -fdX .quality` (capital `-X` removes only ignored files) or by hand.
+- **The tools' Python is not reported.** Without a `.venv` in the repo, eqk runs the
+  pytest/mypy found on `PATH`, whose interpreter may differ from the version the repo
+  declares (for example `.python-version` 3.13.2). The report shows only the tool version
+  (`pytest 9.2.0`), so a run on the wrong Python can be reported as `pass`. Needs a report
+  field; deferred to schema 0.2 (G-4).
 - **A failed `apply` can look applied.** If `apply` fails while creating a file (not while
   writing it), a second `apply` says "already applied"; run `eqk revert`, then apply again.
   Planned for a later round (F-1).
