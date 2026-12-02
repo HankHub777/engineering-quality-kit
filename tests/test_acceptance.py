@@ -643,6 +643,21 @@ class Interrupt(AcceptanceBase):
         p.kill()
         self.assertStopped(p, tool)
 
+    def test_background_program_survives_a_normal_end(self) -> None:
+        """W-9 must not go too far: what a tool leaves running on purpose keeps running."""
+        (self.root / "bg.js").write_text(
+            "const {spawn} = require('child_process');\n"
+            "const c = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'],"
+            " {detached: true, stdio: 'ignore', cwd: require('os').tmpdir()});\n"
+            "require('fs').writeFileSync('child.pid', String(c.pid)); c.unref();\n"
+        )
+        pkg = json.loads((self.root / "package.json").read_text())
+        pkg["scripts"]["test"] = "node bg.js"
+        (self.root / "package.json").write_text(json.dumps(pkg))
+        r = eqk(self.root, "verify", "--only", "js.test", "--timeout", "30")
+        self.assertEqual(check(latest_report(self.root), "js.test")["result_status"], "pass", r.stdout)
+        self.assertFalse(wait_dead(self.tool_pid()), "eqk ended a program that the tool left running")
+
     def test_ctrl_c_on_windows(self) -> None:
         """F-3: a real Ctrl+C in a console that eqk shares with the tool."""
         if sys.platform != "win32":
