@@ -32,9 +32,6 @@
   declares (for example `.python-version` 3.13.2). The report shows only the tool version
   (`pytest 9.2.0`), so a run on the wrong Python can be reported as `pass`. Needs a report
   field; deferred to schema 0.2 (G-4).
-- **A failed `apply` can look applied.** If `apply` fails while creating a file (not while
-  writing it), a second `apply` says "already applied"; run `eqk revert`, then apply again.
-  Planned for a later round (F-1).
 - **Run outputs accumulate.** Each `verify` adds `.quality/evidence/<run_id>/` and two
   report files; nothing removes them. Remove old ones with `git clean -fdX .quality` or by
   hand. The `.quality` symlink check walks them all (about 0.1 s per 50,000 files, R-5).
