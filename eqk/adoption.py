@@ -43,8 +43,17 @@ def check_applicability(check: dict, info: dict) -> tuple[bool, str]:
     return True, "applicable"
 
 
+def _is_link(path: str) -> bool:
+    """A symlink or, on Windows, a junction: both make a path lead somewhere else."""
+    if sys.platform == "win32":
+        # The "name surrogate" bit marks links of every kind. Not every reparse point is a link:
+        # OneDrive placeholders are reparse points too, without this bit.
+        return bool(os.lstat(path).st_reparse_tag & 0x20000000)
+    return os.path.islink(path)
+
+
 def quality_dir_safe(root: Path) -> tuple[bool, str]:
-    """.quality is eqk's own namespace: a symlink anywhere in it is never legitimate.
+    """.quality is eqk's own namespace: a link anywhere in it is never legitimate.
 
     A cloned repo can carry `.quality -> ../elsewhere`; following it would let eqk write and
     delete outside the repository. A missing .quality is safe.
@@ -52,16 +61,18 @@ def quality_dir_safe(root: Path) -> tuple[bool, str]:
     q = root / QUALITY_DIR
     if not os.path.lexists(q):
         return True, "no .quality directory"
-    if q.is_symlink():
-        return False, f"{QUALITY_DIR} is a symlink; eqk refuses to write or delete through it"
+    if _is_link(str(q)):
+        return False, f"{QUALITY_DIR} is a symlink or junction; eqk refuses to write or delete through it"
     if not q.resolve().is_relative_to(root.resolve()):
         return False, f"{QUALITY_DIR} resolves outside the repository; refusing"
     for dirpath, dirnames, filenames in os.walk(q, followlinks=False):
         for name in dirnames + filenames:
             full = os.path.join(dirpath, name)
-            if os.path.islink(full):
+            if _is_link(full):
                 rel = Path(full).relative_to(root).as_posix()
-                return False, f"{rel} is a symlink inside {QUALITY_DIR}; eqk refuses to write or delete through it"
+                return False, (
+                    f"{rel} is a symlink or junction inside {QUALITY_DIR}; eqk refuses to write or delete through it"
+                )
     return True, "no symlinks in .quality"
 
 
