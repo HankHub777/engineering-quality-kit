@@ -51,6 +51,7 @@ framework, auto merge/deploy, auto-install of tools.
 | Biome for TS repos without ESLint | Repeated requests to add TS lint to new repos |
 | A/B evaluation of rules | ≥ 3 repos with history of eqk reports to compare |
 | Retention for `.quality/evidence` and `reports` (for example, keep the last N runs plus `latest.json`) | R-5 measurements or a user report show the growth matters |
+| Linux CI jobs (`ubuntu-latest` × the supported versions) | Any of: (1) eqk is run in a cloud environment (Cowork cloud workspace, Claude Code cloud sessions, Linux CI runners); (2) OpenDev Lens development starts and its CI needs Linux; (3) a user reports using eqk on Linux |
 
 ## P2 candidates — start conditions
 

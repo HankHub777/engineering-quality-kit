@@ -15,14 +15,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      # 3.10 is the oldest supported Python (requires-python), 3.12 the reference version.
-      # Linux jobs removed at the owner's request until the other work is done; to restore,
-      # add ubuntu-latest for both versions.
+      # Python support policy (AGENTS.md): the oldest supported version (3.11), the owner's
+      # reference version (3.13) and the newest release (3.15). All jobs are full jobs.
+      # Linux returns when any of these is true: (1) eqk is run in a cloud environment
+      # (Cowork cloud workspace, Claude Code cloud sessions, Linux CI runners); (2) OpenDev
+      # Lens development starts and its CI needs Linux; (3) a user reports using eqk on
+      # Linux. To restore: add ubuntu-latest to `os`.
       matrix:
-        include:
-          - {os: macos-latest, python: "3.12"}
-          - {os: macos-latest, python: "3.10"}
-          - {os: windows-latest, python: "3.12"}
+        os: [macos-latest, windows-latest]
+        python: ["3.11", "3.13", "3.15"]
     defaults:
       run:
         shell: bash
@@ -37,7 +38,7 @@ jobs:
         with:
           node-version: "24"
 
-      # Versions from docs/poc-evidence/environment.txt; all support Python 3.10.
+      # Versions from docs/poc-evidence/environment.txt; all install on 3.11, 3.13 and 3.15.
       - name: Install tools
         run: |
           python -m pip install --upgrade pip
