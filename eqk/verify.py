@@ -47,7 +47,9 @@ def _text(data: bytes | str | None) -> str:
 
 def _tool_version(exe: str, root: Path) -> str | None:
     try:
-        p = subprocess.run([exe, "--version"], cwd=root, capture_output=True, text=True, timeout=30)
+        p = subprocess.run(
+            [exe, "--version"], cwd=root, capture_output=True, encoding="utf-8", errors="replace", timeout=30
+        )
     except (OSError, subprocess.TimeoutExpired):
         return None
     out = (p.stdout or p.stderr).strip().splitlines()
@@ -62,6 +64,10 @@ def _tool_env(out_dir: Path) -> dict:
     env["MYPY_CACHE_DIR"] = str(cache / "mypy")
     env["PYTEST_ADDOPTS"] = (env.get("PYTEST_ADDOPTS", "") + " -p no:cacheprovider").strip()
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    # eqk reads tool output as UTF-8; Python tools on Windows would write the ANSI code page.
+    # Not PYTHONUTF8: that also changes open() in the project's own tests, so a run under eqk
+    # could pass where the same run without eqk fails.
+    env["PYTHONIOENCODING"] = "utf-8"
     return env
 
 
