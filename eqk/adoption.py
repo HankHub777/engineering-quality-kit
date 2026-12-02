@@ -12,6 +12,8 @@ import hashlib
 import json
 import os
 import shutil
+import sys
+from collections.abc import Callable
 from datetime import datetime, UTC
 from pathlib import Path
 
@@ -242,6 +244,28 @@ def _has_incomplete_entry(mpath: Path) -> bool:
         return False
 
 
+LOCKED = (
+    "could not delete (locked, or deleting is not permitted here); close programs using it or "
+    "grant delete permission, then run `eqk revert` again"
+)
+
+
+def _remove_tree(path: Path) -> list[Path]:
+    """Delete a directory as far as possible; return what is left because it could not be deleted."""
+    failed: list[Path] = []
+
+    def note(_func: Callable, name: str, error: object) -> None:
+        exc = error[1] if isinstance(error, tuple) else error  # onerror (3.11) passes exc_info
+        if isinstance(exc, PermissionError):  # the parents then fail too ("not empty"): not news
+            failed.append(Path(name))
+
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=note)
+    else:
+        shutil.rmtree(path, onerror=note)
+    return failed or ([path] if path.exists() else [])
+
+
 def _is_as_written(data: bytes, digest: str, complete: bool, expected: str | None) -> bool:
     """Is this what apply wrote? git's core.autocrlf may have turned LF into CRLF since."""
     for d in (data, data.replace(b"\r\n", b"\n")):
@@ -291,22 +315,36 @@ def revert(root: Path, force: bool = False) -> dict:
             continue
         if not p.exists():
             continue
-        if not force and not _is_as_written(p.read_bytes(), digest, complete, expected):
-            reason = "edited since apply; keeping it (use --force to remove)"
-            if not complete:
-                reason = "partially written by a failed apply and changed since; use --force to remove"
-            kept.append({"path": rel, "reason": reason})
+        try:
+            if not force and not _is_as_written(p.read_bytes(), digest, complete, expected):
+                reason = "edited since apply; keeping it (use --force to remove)"
+                if not complete:
+                    reason = "partially written by a failed apply and changed since; use --force to remove"
+                kept.append({"path": rel, "reason": reason})
+                continue
+            p.unlink()
+        except PermissionError:
+            kept.append({"path": rel, "reason": LOCKED})
             continue
-        p.unlink()
         removed.append(rel)
     if kept:
         return {"removed": removed, "kept": kept, "complete": False}
     # Generated run outputs are gitignored by eqk itself; remove them with the rest.
     for sub in RUN_OUTPUT_DIRS:
         if sub not in preexisting:
-            shutil.rmtree(root / QUALITY_DIR / sub, ignore_errors=True)
-    mpath.unlink()
+            for left in _remove_tree(root / QUALITY_DIR / sub):
+                kept.append({"path": left.relative_to(root).as_posix(), "reason": LOCKED})
+    if not kept:
+        try:
+            mpath.unlink()  # last: while it exists, revert can be run again
+        except PermissionError:
+            kept.append({"path": MANIFEST, "reason": LOCKED})
+    if kept:
+        return {"removed": removed, "kept": kept, "complete": False}
     qdir = root / QUALITY_DIR
-    if qdir.is_dir() and not any(qdir.iterdir()):
-        qdir.rmdir()
+    try:
+        if not any(qdir.iterdir()):
+            qdir.rmdir()
+    except OSError:  # in use, e.g. as a program's current directory: an empty folder stays
+        pass
     return {"removed": removed, "kept": [], "complete": True}
