@@ -3,7 +3,7 @@ name: quality-adoption
 description: Add, check, or remove lint/type/test quality gates in a Python, TypeScript or docs repository using engineering-quality-kit (eqk), with evidence-backed results. Use when asked to "set up quality checks", "add linting/tests to this repo", "is this repo passing its checks", or to adopt quality tooling in an existing project without breaking its setup. Not for writing the tests themselves or fixing the lint findings.
 metadata:
   version: 0.1.1
-  requires: eqk >= 0.1.0 (python -m eqk), Python 3.10+
+  requires: eqk >= 0.1.0 (python -m eqk), Python 3.11+
 ---
 
 # Quality adoption
