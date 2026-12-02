@@ -1,5 +1,5 @@
 # Quality result: PASS
-profile python-data 0.1.1 · commit 88ee532209 (dirty) · run 20261202T022615Z-765359
+profile python-data 0.1.1 · commit 14d526ba70 (dirty) · run 20261202T070928Z-5d365b
 
 - PASS py.lint (gate)
 - PASS py.test (gate)
@@ -7,7 +7,10 @@ profile python-data 0.1.1 · commit 88ee532209 (dirty) · run 20261202T022615Z-7
     · requires tsconfig (not present in repo)
 - n/a  js.test (gate) [not_run]
     · no javascript files detected
-- PASS py.format (info)
+- WARN py.format (info)
+    ! --> eqk-review-round-3-discussion.md:244:1
+    ! -                 except OSError:
+    ! -                 except (OSError, subprocess.TimeoutExpired):
 - PASS py.types (info)
 
 Limitations:
