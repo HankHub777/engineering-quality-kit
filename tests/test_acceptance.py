@@ -233,6 +233,42 @@ class NonUtf8Console(AcceptanceBase):
         self.assertIn(msg, on_disk)  # the file stays readable UTF-8, not escapes
 
 
+class ToolOutputEncoding(AcceptanceBase):
+    """W-6: non-ASCII text from Python tools reaches the evidence, whatever the code page."""
+
+    example = "python-existing"
+    TEXT = "\u4e2d\u6587\u8a0a\u606f"
+
+    def run_tests(self, env: dict[str, str]) -> dict:
+        out = self.root.parent / "out"
+        cmd = [sys.executable, "-m", "eqk", "verify", "--profile", "minimal", "--only", "py.test", "--out", str(out)]
+        env = {**os.environ, "PYTHONPATH": str(KIT), "PYTHONDONTWRITEBYTECODE": "1", **env}
+        r = subprocess.run([*cmd, str(self.root)], capture_output=True, env=env)
+        self.assertIn(r.returncode, (0, 1, 2), r.stderr)
+        t = check(json.loads((out / "reports/latest.json").read_text(encoding="utf-8")), "py.test")
+        self.log = (out / t["evidence_ref"]).read_text(encoding="utf-8")
+        return t
+
+    def test_chinese_assertion_message(self) -> None:
+        need("pytest")
+        (self.root / "tests/test_zh.py").write_text(f"def test_x():\n    assert 0, '{self.TEXT}'\n", encoding="utf-8")
+        for env in ({}, {"PYTHONIOENCODING": "cp1252"}):
+            with self.subTest(env=env):
+                t = self.run_tests(env)
+                self.assertEqual(t["result_status"], "fail")
+                self.assertIn(self.TEXT, self.log)
+
+    def test_the_projects_own_default_encoding_is_not_changed(self) -> None:
+        """Tests must see the encoding they see without eqk, or eqk could hide a real failure."""
+        need("pytest")
+        code = "import locale, sys; print(locale.getpreferredencoding(False), sys.flags.utf8_mode)"
+        want = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
+        body = code.replace("print(", "print('SEEN', ").replace("; ", "\n    ")
+        (self.root / "tests/test_enc.py").write_text(f"def test_x():\n    {body}\n    assert 0\n")
+        self.run_tests({})
+        self.assertIn(f"SEEN {want.strip()}", self.log)
+
+
 class PlantedExecutables(AcceptanceBase):
     """G-2: a program in the repo root is never run or chosen in place of the one on PATH."""
 
@@ -510,52 +546,119 @@ def wait_dead(pid: int, seconds: float = 2.0) -> bool:
     return False
 
 
+CTRL_C_DRIVER = """
+import ctypes, json, subprocess, sys, time
+from pathlib import Path
+cmd, pidfile, result = json.loads(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
+k32 = ctypes.windll.kernel32
+k32.SetConsoleCtrlHandler(None, False)  # children must not inherit "ignore Ctrl+C"
+p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+end = time.monotonic() + 30
+while not pidfile.exists() and time.monotonic() < end:
+    time.sleep(0.1)
+time.sleep(0.5)
+k32.SetConsoleCtrlHandler(None, True)  # this driver survives its own Ctrl+C
+sent = k32.GenerateConsoleCtrlEvent(0, 0)  # CTRL_C_EVENT to everything in this console
+try:
+    code = p.wait(timeout=20)
+except subprocess.TimeoutExpired:
+    code = "still running"
+    p.kill()
+result.write_text(json.dumps({"sent": bool(sent), "code": code}))
+"""
+
+
 class Interrupt(AcceptanceBase):
-    """N-7: Ctrl+C on eqk also stops the tool it started (tools run in their own process group)."""
+    """N-7, W-9, F-3: however eqk is stopped, the tool it started stops too (npm -> node)."""
 
     example = "typescript-web"
 
-    def test_sigint_kills_tool_process_group(self) -> None:
+    def setUp(self) -> None:
+        super().setUp()
         need("npm", "node")
-        if sys.platform == "win32":  # sys.platform so mypy on Windows skips the POSIX-only body
-            self.skipTest("needs POSIX process groups and signals")
         hang = "require('fs').writeFileSync('child.pid', String(process.pid)); setTimeout(() => {}, 60000)"
         pkg = json.loads((self.root / "package.json").read_text())
         pkg["type"] = "commonjs"
         pkg["scripts"]["test"] = f'node -e "{hang}"'
         (self.root / "package.json").write_text(json.dumps(pkg))
         eqk(self.root, "apply", "--profile", "minimal", "--yes")
-        env = dict(os.environ, PYTHONPATH=str(KIT), PYTHONDONTWRITEBYTECODE="1")
-        # eqk in its own session plays the terminal's foreground process group.
+        self.pidfile = self.root / "child.pid"
+        self.cmd = [sys.executable, "-m", "eqk", "verify", "--only", "js.test", "--timeout", "60", str(self.root)]
+        self.env = dict(os.environ, PYTHONPATH=str(KIT), PYTHONDONTWRITEBYTECODE="1")
+
+    def start_eqk(self) -> tuple[subprocess.Popen, int]:
+        # On POSIX eqk's own session plays the terminal's foreground process group.
         p = subprocess.Popen(
-            [sys.executable, "-m", "eqk", "verify", "--only", "js.test", "--timeout", "60", str(self.root)],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            env=env,
-            start_new_session=True,
+            self.cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=self.env, start_new_session=True
         )
 
         def stop_eqk() -> None:
             if p.poll() is None:
-                os.killpg(p.pid, signal.SIGKILL)
-                p.wait()
+                p.kill()
+            p.wait()
 
         self.addCleanup(stop_eqk)
-        pidfile = self.root / "child.pid"
-        end = time.monotonic() + 20
-        while not pidfile.exists() and time.monotonic() < end:
+        return p, self.tool_pid()
+
+    def tool_pid(self) -> int:
+        end = time.monotonic() + 30
+        while not self.pidfile.exists() and time.monotonic() < end:
             time.sleep(0.1)
-        self.assertTrue(pidfile.exists(), "tool never started")
+        self.assertTrue(self.pidfile.exists(), "tool never started")
         time.sleep(0.2)  # let the pid write finish
-        tool_pid = int(pidfile.read_text())
-        self.addCleanup(kill_quietly, tool_pid)
-        os.killpg(p.pid, signal.SIGINT)  # what Ctrl+C does
+        pid = int(self.pidfile.read_text())
+        self.addCleanup(kill_quietly, pid)
+        return pid
+
+    def assertStopped(self, p: subprocess.Popen, tool_pid: int) -> None:
         try:
-            p.communicate(timeout=15)
+            p.wait(timeout=15)
         except subprocess.TimeoutExpired:
-            self.fail("eqk did not exit after SIGINT")
+            self.fail("eqk did not exit")
         self.assertNotEqual(p.returncode, 0)
-        self.assertTrue(wait_dead(tool_pid), "tool process kept running after Ctrl+C on eqk")
+        self.assertTrue(wait_dead(tool_pid), "the tool kept running after eqk was stopped")
+        self.assertFalse((self.root / ".quality/reports/latest.json").exists(), "no report after an interrupt")
+
+    def test_sigint_kills_tool_process_group(self) -> None:
+        if sys.platform == "win32":  # sys.platform so mypy on Windows skips the POSIX-only body
+            self.skipTest("needs POSIX process groups and signals")
+        p, tool = self.start_eqk()
+        os.killpg(p.pid, signal.SIGINT)  # what Ctrl+C does
+        self.assertStopped(p, tool)
+
+    def test_sigterm(self) -> None:
+        """W-9: an agent or CI system that stops eqk sends SIGTERM."""
+        if sys.platform == "win32":
+            self.skipTest("needs POSIX process groups and signals")
+        p, tool = self.start_eqk()
+        p.terminate()
+        self.assertStopped(p, tool)
+        self.assertEqual(p.returncode, 143)
+
+    def test_terminate_process(self) -> None:
+        """W-9: on Windows the caller ends eqk with TerminateProcess; no eqk code runs after that."""
+        if sys.platform != "win32":
+            self.skipTest("needs Windows TerminateProcess")
+        p, tool = self.start_eqk()
+        p.kill()
+        self.assertStopped(p, tool)
+
+    def test_ctrl_c_on_windows(self) -> None:
+        """F-3: a real Ctrl+C in a console that eqk shares with the tool."""
+        if sys.platform != "win32":
+            self.skipTest("needs Windows consoles")
+        result = self.root.parent / "ctrl-c.json"
+        args = [json.dumps(self.cmd), str(self.pidfile), str(result)]
+        driver = subprocess.Popen(
+            [sys.executable, "-c", CTRL_C_DRIVER, *args], env=self.env, creationflags=subprocess.CREATE_NEW_CONSOLE
+        )
+        tool = self.tool_pid()
+        driver.wait(timeout=90)
+        got = json.loads(result.read_text())
+        sys.stderr.write(f"\n--- F-3: Ctrl+C on Windows: {got}\n")
+        self.assertTrue(got["sent"])
+        self.assertNotIn(got["code"], (0, "still running"))
+        self.assertTrue(wait_dead(tool), "the tool kept running after Ctrl+C")
         self.assertFalse((self.root / ".quality/reports/latest.json").exists(), "no report after an interrupt")
 
 
