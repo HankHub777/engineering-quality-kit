@@ -245,6 +245,11 @@ def verify(
     cfg_path = root / CONFIG
     limitations: list[str] = []
     if profile_id is None:
+        # eqk.json is about to be read: .quality must be safe even with --out (a symlink could
+        # point outside the repo, at a FIFO or at /dev/zero).
+        ok, why = quality_dir_safe(root)
+        if not ok:
+            raise RuntimeError(why)
         if not cfg_path.is_file():
             raise RuntimeError("no profile: pass --profile, or run `eqk apply` first")
         try:

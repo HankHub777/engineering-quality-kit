@@ -401,6 +401,45 @@ class QualityDirSymlinks(TempRepo):
         self.assertTrue(ok, why)
 
 
+class VerifyReadsConfigSafely(TempRepo):
+    """R-3: verify reads .quality/eqk.json only through a safe .quality, even with --out."""
+
+    def run_verify(self, *args: str) -> subprocess.CompletedProcess:
+        cmd = [sys.executable, "-m", "eqk", "verify", "--out", str(self.base / "out"), *args, str(self.root)]
+        env = dict(os.environ, PYTHONPATH=str(KIT), PYTHONDONTWRITEBYTECODE="1")
+        try:  # a FIFO read would block forever: hard limit
+            return subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=30)
+        except subprocess.TimeoutExpired:
+            self.fail("eqk verify hung reading .quality/eqk.json")
+
+    def test_eqk_json_symlink_to_fifo(self) -> None:
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("needs os.mkfifo")
+        fifo = self.base / "pipe"
+        os.mkfifo(fifo)
+        (self.root / ".quality").mkdir()
+        symlink_or_skip(self, fifo, self.root / ".quality/eqk.json")
+        r = self.run_verify()
+        self.assertEqual(r.returncode, 4, r.stderr)
+
+    def test_eqk_json_symlink_to_outside_file(self) -> None:
+        outside = self.base / "outside.json"
+        outside.write_text('{"profile": "minimal"}')
+        (self.root / ".quality").mkdir()
+        symlink_or_skip(self, outside, self.root / ".quality/eqk.json")
+        r = self.run_verify()
+        self.assertEqual(r.returncode, 4, r.stderr)
+        self.assertIn("symlink", r.stderr)
+
+    def test_profile_and_out_given_reads_nothing_in_quality(self) -> None:
+        outside = self.base / "outside.json"
+        outside.write_text('{"profile": "minimal"}')
+        (self.root / ".quality").mkdir()
+        symlink_or_skip(self, outside, self.root / ".quality/eqk.json")
+        r = self.run_verify("--profile", "minimal")
+        self.assertIn(r.returncode, (0, 1, 2), r.stderr)
+
+
 RUN_CHECK_DRIVER = """
 import json, sys
 from pathlib import Path
