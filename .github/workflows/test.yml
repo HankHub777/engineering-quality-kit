@@ -82,35 +82,5 @@ jobs:
             exit $code
           }
 
-      # TEMPORARY (round 4, step 3): real tool output and R-5 timings on Windows.
-      - name: Windows probe
-        if: ${{ always() && runner.os == 'Windows' && matrix.python == '3.13' }}
-        run: |
-          python -X utf8 - <<'PROBE'
-          import os, platform, statistics, subprocess, sys, tempfile, time
-          from pathlib import Path
-          from eqk.adoption import quality_dir_safe
-          out = Path(os.environ["RUNNER_TEMP"]) / "poc"
-          subprocess.run([sys.executable, "scripts/poc_evidence.py", str(out)], check=True)
-          for f in sorted(out.glob("*.txt")):
-              text = f.read_text(encoding="utf-8")
-              print(f"##### {f.name}\n" + (text[-400:] if f.name == "test-run.txt" else text))
-          print(f"##### R-5 {platform.platform()} python {platform.python_version()} cpus {os.cpu_count()}")
-          for n in (10_000, 50_000, 200_000):
-              with tempfile.TemporaryDirectory() as d:
-                  root = Path(d)
-                  for i in range(n):
-                      sub = root / ".quality/cache" / f"d{i // 1000:03d}"
-                      if i % 1000 == 0:
-                          sub.mkdir(parents=True)
-                      (sub / f"f{i}.json").write_text("{}")
-                  ts = []
-                  for _ in range(5):
-                      t = time.perf_counter()
-                      assert quality_dir_safe(root)[0]
-                      ts.append((time.perf_counter() - t) * 1000)
-                  print(f"R-5 {n} files: median {statistics.median(ts):.1f} ms (min {min(ts):.1f}, max {max(ts):.1f})", flush=True)
-          PROBE
-
       - name: Markdown lint
         run: markdownlint-cli2 "**/*.md" "#node_modules"
