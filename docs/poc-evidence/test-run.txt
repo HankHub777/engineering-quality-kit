@@ -19,6 +19,9 @@ test_gives_up_without_leaving_a_temp_file (tests.test_unit.AtomicReports.test_gi
 test_replace_is_retried_then_succeeds (tests.test_unit.AtomicReports.test_replace_is_retried_then_succeeds) ... ok
 test_report_permissions_are_those_of_a_normal_file (tests.test_unit.AtomicReports.test_report_permissions_are_those_of_a_normal_file) ... ok
 test_internal_error_exits_5 (tests.test_unit.CliInternalError.test_internal_error_exits_5) ... ok
+test_a_human_edit_in_a_crlf_file_is_still_kept (tests.test_unit.CrlfCheckout.test_a_human_edit_in_a_crlf_file_is_still_kept) ... ok
+test_partial_file_with_crlf (tests.test_unit.CrlfCheckout.test_partial_file_with_crlf) ... ok
+test_revert_removes_crlf_files (tests.test_unit.CrlfCheckout.test_revert_removes_crlf_files) ... ok
 test_non_utf8_ini_does_not_crash (tests.test_unit.Detect.test_non_utf8_ini_does_not_crash) ... ok
 test_broken_configs_warn_outside_configs (tests.test_unit.DetectWarnings.test_broken_configs_warn_outside_configs) ... ok
 test_no_warnings_key_is_empty_list (tests.test_unit.DetectWarnings.test_no_warnings_key_is_empty_list) ... ok
@@ -30,6 +33,10 @@ test_not_run_with_verdict_rejected (tests.test_unit.Invariants.test_not_run_with
 test_ok (tests.test_unit.Invariants.test_ok) ... ok
 test_overall_pass_without_passing_gate_rejected (tests.test_unit.Invariants.test_overall_pass_without_passing_gate_rejected) ... ok
 test_pass_without_evidence_rejected (tests.test_unit.Invariants.test_pass_without_evidence_rejected) ... ok
+test_junction_inside_quality_dir (tests.test_unit.Junctions.test_junction_inside_quality_dir) ... skipped 'needs Windows junctions'
+test_quality_dir_is_a_junction (tests.test_unit.Junctions.test_quality_dir_is_a_junction) ... skipped 'needs Windows junctions'
+test_created_file (tests.test_unit.LockedFiles.test_created_file) ... ok
+test_run_output (tests.test_unit.LockedFiles.test_run_output) ... ok
 test_all_gates_pass (tests.test_unit.Overall.test_all_gates_pass) ... ok
 test_any_gate_fail (tests.test_unit.Overall.test_any_gate_fail) ... ok
 test_gate_not_run_is_incomplete (tests.test_unit.Overall.test_gate_not_run_is_incomplete) ... ok
@@ -71,6 +78,9 @@ test_supported_python_runs (tests.test_unit.UnsupportedPython.test_supported_pyt
 test_eqk_json_symlink_to_fifo (tests.test_unit.VerifyReadsConfigSafely.test_eqk_json_symlink_to_fifo) ... ok
 test_eqk_json_symlink_to_outside_file (tests.test_unit.VerifyReadsConfigSafely.test_eqk_json_symlink_to_outside_file) ... ok
 test_profile_and_out_given_reads_nothing_in_quality (tests.test_unit.VerifyReadsConfigSafely.test_profile_and_out_given_reads_nothing_in_quality) ... ok
+test_locations (tests.test_unit.WindowsPaths.test_locations) ... ok
+test_path_spellings (tests.test_unit.WindowsPaths.test_path_spellings) ... ok
+test_redaction_on_windows (tests.test_unit.WindowsPaths.test_redaction_on_windows) ... skipped 'needs Windows paths'
 test_inspect_is_read_only (tests.test_acceptance.AC1NewPythonProject.test_inspect_is_read_only) ... ok
 test_plan_then_apply_then_verify_pass (tests.test_acceptance.AC1NewPythonProject.test_plan_then_apply_then_verify_pass) ... ok
 test_existing_config_untouched (tests.test_acceptance.AC2ExistingPythonProject.test_existing_config_untouched) ... ok
@@ -84,7 +94,15 @@ test_apply_refuses_twice (tests.test_acceptance.AC8Revert.test_apply_refuses_twi
 test_revert_keeps_human_edits (tests.test_acceptance.AC8Revert.test_revert_keeps_human_edits) ... ok
 test_revert_restores_tree (tests.test_acceptance.AC8Revert.test_revert_restores_tree) ... ok
 test_docs (tests.test_acceptance.DocsProfile.test_docs) ... ok
+test_background_program_survives_a_normal_end (tests.test_acceptance.Interrupt.test_background_program_survives_a_normal_end)
+W-9 must not go too far: what a tool leaves running on purpose keeps running. ... ok
+test_ctrl_c_on_windows (tests.test_acceptance.Interrupt.test_ctrl_c_on_windows)
+F-3: a real Ctrl+C in a console that eqk shares with the tool. ... skipped 'needs Windows consoles'
 test_sigint_kills_tool_process_group (tests.test_acceptance.Interrupt.test_sigint_kills_tool_process_group) ... ok
+test_sigterm (tests.test_acceptance.Interrupt.test_sigterm)
+W-9: an agent or CI system that stops eqk sends SIGTERM. ... ok
+test_terminate_process (tests.test_acceptance.Interrupt.test_terminate_process)
+W-9: on Windows the caller ends eqk with TerminateProcess; no eqk code runs after that. ... skipped 'needs Windows TerminateProcess'
 test_failing_verify_on_cp1252_stdout_exits_1 (tests.test_acceptance.NonUtf8Console.test_failing_verify_on_cp1252_stdout_exits_1) ... ok
 test_verify_json_is_lossless_on_cp1252_stdout (tests.test_acceptance.NonUtf8Console.test_verify_json_is_lossless_on_cp1252_stdout)
 G-1: the JSON an agent parses keeps non-ASCII text. Node is used because it always ... ok
@@ -92,6 +110,9 @@ test_planted_git_is_not_run (tests.test_acceptance.PlantedExecutables.test_plant
 test_planted_tool_is_not_chosen (tests.test_acceptance.PlantedExecutables.test_planted_tool_is_not_chosen) ... ok
 test_timeout (tests.test_acceptance.Timeout.test_timeout) ... ok
 test_ruff_config_error_is_unknown (tests.test_acceptance.ToolErrorIsNotAVerdict.test_ruff_config_error_is_unknown) ... ok
+test_chinese_assertion_message (tests.test_acceptance.ToolOutputEncoding.test_chinese_assertion_message) ... ok
+test_the_projects_own_default_encoding_is_not_changed (tests.test_acceptance.ToolOutputEncoding.test_the_projects_own_default_encoding_is_not_changed)
+Tests must see the encoding they see without eqk, or eqk could hide a real failure. ... ok
 test_bare_repository_inside_a_clone (tests.test_acceptance.UntrustedGitData.test_bare_repository_inside_a_clone)
 Unlike .git/config, this one survives `git clone`: the files are ordinary tracked files. ... ok
 test_filter_driver_in_a_submodule (tests.test_acceptance.UntrustedGitData.test_filter_driver_in_a_submodule) ... ok
@@ -102,7 +123,7 @@ test_lazy_fetch_of_a_partial_clone (tests.test_acceptance.UntrustedGitData.test_
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 89 tests in 29.999s
+Ran 105 tests in 34.912s
 
-OK
+OK (skipped=5)
 unittest exit=0

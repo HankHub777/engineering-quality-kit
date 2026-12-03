@@ -1,12 +1,13 @@
 # P0 PoC report
 
-Run: 2026-12-02 (after review round 4, G-5 and G-6; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
+Run: 2026-12-03 (after review round 4, step 3: the Windows round; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
 tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 [poc-evidence/environment.txt](poc-evidence/environment.txt).
 
 Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 
-**Result: 89 tests, 89 passed, 0 skipped** ([test-run.txt](poc-evidence/test-run.txt)).
+**Result: 105 tests, 100 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
+5 skips are the "needs Windows …" tests; they run on the Windows CI jobs.
 
 ## Acceptance criteria
 
@@ -202,11 +203,51 @@ Branches `fix/review-round-4` and `fix/untrusted-repo` (G-5, G-6), one commit pe
 | G-5 | `eqk inspect` ran commands named by a repo's own git data (six routes; one survives `git clone`) | yes | git runs with those features off; a failed `git status` counts as dirty | `UntrustedGitData` |
 | G-6 | `python -m eqk` inside a repo imported the repo's `json.py`, `argparse.py`, … | yes | current directory dropped from the import path; docs use `eqk` or `python -P -m eqk` | `ImportsFromCurrentDirectory` |
 
+## Windows round (round 4, step 3)
+
+Branch `fix/windows` (PR #9), one commit per item. The tests were pushed first without fixes
+(`f0a2cd1`), so the "before" column comes from the Windows CI jobs, not from a guess.
+
+| ID | Defect | Reproduced? | Fix | Test |
+|---|---|---|---|---|
+| W-3 | With `core.autocrlf=true` (the Git for Windows default), `revert` kept every eqk file as "edited since apply" | yes | `revert` also compares the bytes with CRLF turned into LF, also for a failed apply's partial file; `apply` still records LF hashes | `CrlfCheckout` |
+| W-4 | `verify` wrote outside the repo through a junction inside `.quality` (junctions need no privilege; `os.path.islink()` is False) | yes | `quality_dir_safe` checks the reparse tag's name-surrogate bit: symlinks and junctions are refused, OneDrive placeholders are not | `Junctions` |
+| W-5 | A locked file, or a folder where deleting is not allowed, made `revert` exit 5; run outputs it could not delete were left and reported as a complete revert (exit 0) | yes | such files are listed in `kept` with what to do; the manifest stays and a second `revert` finishes | `LockedFiles` |
+| W-6 | pytest and mypy wrote the ANSI code page to the pipe: Chinese text in the evidence was lost (Python 3.11, 3.13) | yes | tools get `PYTHONIOENCODING=utf-8` | `ToolOutputEncoding` |
+| W-7 | Other spellings of the repo and home path (either separator, any case, doubled backslashes) leaked into reports | yes; lost findings: **no** (`LOCATION_RE` already matched) | every spelling is redacted | `WindowsPaths` |
+| W-8 | The evidence script needed bash | n/a | `scripts/poc_evidence.py`, standard library only, same output files; the self-check runs on a clone, so untracked notes stay out | evidence run on macOS and Windows CI |
+| W-9 | If an agent or CI ended eqk, its tools kept running (macOS: SIGTERM; Windows: `TerminateProcess`) | yes, both | SIGTERM/SIGHUP exit 143/129 through cleanup; on Windows `verify` puts eqk itself into a Job Object with kill-on-close, lifted when `verify` ends normally | `Interrupt` |
+| F-3 | On Python 3.11 and 3.13, eqk was still running 20 s after Ctrl+C in a shared console | yes (3.15 was fine) | on Windows eqk waits in 0.5 s slices | `Interrupt` |
+
+Departures from the work list:
+
+- W-4: the list said to refuse every reparse point. OneDrive files are reparse points too, so
+  only name surrogates (real links) are refused.
+- W-6: not `PYTHONUTF8=1`. It also changes how the project's own tests open files, so a test
+  could pass under eqk and fail without it (a test checks that eqk does not set it).
+- W-9: eqk puts itself into the job, not each check, so no child can start outside it; a test
+  checks that a background program a tool starts on purpose survives a normal run.
+- Exit statuses when eqk is stopped (SIGTERM 143, SIGHUP 129, Ctrl+C on Windows `0xC000013A`)
+  are documented in README, SKILL.md (skill 0.1.3) and the CLI docstring. SKILL.md tells
+  agents to pass `--timeout` below their own command limit.
+
+**Verified: macOS and Windows × Python 3.11, 3.13 and 3.15** at `369746b` (run 46847211804):
+105 tests OK in each job; macOS skips 5 ("needs Windows …"), Windows skips 7 ("needs POSIX …").
+Ctrl+C on Windows ended eqk with `0xC000013A` on all three Pythons. The evidence script ran on
+Windows 3.13 with the same results as on macOS.
+
+R-5 on Windows with the W-4 check (Windows Server 2025, Python 3.13.17, 4 CPUs, median of 5):
+81 ms, 421 ms and 1,714 ms for 10,000, 50,000 and 200,000 files in `.quality/cache`. 50,000
+files stays under the 1-second limit.
+
 ## Not verified (honest gaps)
 
 - Linux: not in CI (the roadmap lists when it returns). Ubuntu 3.12 passed once on
   an intermediate CI run (`ubuntu-latest`, run 46563135207), which is not a standing check.
-- Windows: repo-venv lookup includes `Scripts/` but is untested; Ctrl+C handling is untested.
+- Windows: repo-venv lookup includes `Scripts/` but is untested. Ctrl+C is tested only in a
+  console eqk shares with the tool (F-3), not from a real terminal window.
+- W-5 was tested with a file held open (Windows) and a read-only folder (macOS), not inside
+  Cowork itself.
 - Python 3.12 and 3.14 are not in CI (3.12 is run locally on macOS only).
 - The `pipx` and `uv tool` install commands in the README; only `pip install .` into a fresh
   venv was run.
