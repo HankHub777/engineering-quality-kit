@@ -12,13 +12,15 @@ import hashlib
 import json
 import os
 import shutil
+import sys
+from collections.abc import Callable
 from datetime import datetime, UTC
 from pathlib import Path
 
 from . import __version__
 from . import profiles as profiles_mod
 from .inspection import detect
-from .util import UsageError, resolve_tool, sha256_file
+from .util import UsageError, resolve_tool
 
 QUALITY_DIR = ".quality"
 MANIFEST = f"{QUALITY_DIR}/applied.json"
@@ -41,8 +43,17 @@ def check_applicability(check: dict, info: dict) -> tuple[bool, str]:
     return True, "applicable"
 
 
+def _is_link(path: str) -> bool:
+    """A symlink or, on Windows, a junction: both make a path lead somewhere else."""
+    if sys.platform == "win32":
+        # The "name surrogate" bit marks links of every kind. Not every reparse point is a link:
+        # OneDrive placeholders are reparse points too, without this bit.
+        return bool(os.lstat(path).st_reparse_tag & 0x20000000)
+    return os.path.islink(path)
+
+
 def quality_dir_safe(root: Path) -> tuple[bool, str]:
-    """.quality is eqk's own namespace: a symlink anywhere in it is never legitimate.
+    """.quality is eqk's own namespace: a link anywhere in it is never legitimate.
 
     A cloned repo can carry `.quality -> ../elsewhere`; following it would let eqk write and
     delete outside the repository. A missing .quality is safe.
@@ -50,16 +61,18 @@ def quality_dir_safe(root: Path) -> tuple[bool, str]:
     q = root / QUALITY_DIR
     if not os.path.lexists(q):
         return True, "no .quality directory"
-    if q.is_symlink():
-        return False, f"{QUALITY_DIR} is a symlink; eqk refuses to write or delete through it"
+    if _is_link(str(q)):
+        return False, f"{QUALITY_DIR} is a symlink or junction; eqk refuses to write or delete through it"
     if not q.resolve().is_relative_to(root.resolve()):
         return False, f"{QUALITY_DIR} resolves outside the repository; refusing"
     for dirpath, dirnames, filenames in os.walk(q, followlinks=False):
         for name in dirnames + filenames:
             full = os.path.join(dirpath, name)
-            if os.path.islink(full):
+            if _is_link(full):
                 rel = Path(full).relative_to(root).as_posix()
-                return False, f"{rel} is a symlink inside {QUALITY_DIR}; eqk refuses to write or delete through it"
+                return False, (
+                    f"{rel} is a symlink or junction inside {QUALITY_DIR}; eqk refuses to write or delete through it"
+                )
     return True, "no symlinks in .quality"
 
 
@@ -242,6 +255,40 @@ def _has_incomplete_entry(mpath: Path) -> bool:
         return False
 
 
+LOCKED = (
+    "could not delete (locked, or deleting is not permitted here); close programs using it or "
+    "grant delete permission, then run `eqk revert` again"
+)
+
+
+def _remove_tree(path: Path) -> list[Path]:
+    """Delete a directory as far as possible; return what is left because it could not be deleted."""
+    failed: list[Path] = []
+
+    def note(_func: Callable, name: str, error: object) -> None:
+        exc = error[1] if isinstance(error, tuple) else error  # onerror (3.11) passes exc_info
+        if isinstance(exc, PermissionError):  # the parents then fail too ("not empty"): not news
+            failed.append(Path(name))
+
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=note)
+    else:
+        shutil.rmtree(path, onerror=note)
+    return failed or ([path] if path.exists() else [])
+
+
+def _is_as_written(data: bytes, digest: str, complete: bool, expected: str | None) -> bool:
+    """Is this what apply wrote? git's core.autocrlf may have turned LF into CRLF since."""
+    for d in (data, data.replace(b"\r\n", b"\n")):
+        if complete and hashlib.sha256(d).hexdigest() == digest:
+            return True
+        # A failed apply: eqk created the file exclusively; if it holds only a prefix of what
+        # eqk meant to write, nobody has added anything since.
+        if not complete and expected is not None and expected.encode("utf-8").startswith(d):
+            return True
+    return False
+
+
 def revert(root: Path, force: bool = False) -> dict:
     mpath = root / MANIFEST
     if not mpath.is_file():
@@ -279,30 +326,36 @@ def revert(root: Path, force: bool = False) -> dict:
             continue
         if not p.exists():
             continue
-        if not complete:
-            # A failed apply: eqk created it exclusively; if it holds only a prefix of what eqk
-            # meant to write, nobody has added anything since.
-            if not (isinstance(expected, str) and expected.encode("utf-8").startswith(p.read_bytes())) and not force:
-                kept.append(
-                    {
-                        "path": rel,
-                        "reason": "partially written by a failed apply and changed since; use --force to remove",
-                    }
-                )
+        try:
+            if not force and not _is_as_written(p.read_bytes(), digest, complete, expected):
+                reason = "edited since apply; keeping it (use --force to remove)"
+                if not complete:
+                    reason = "partially written by a failed apply and changed since; use --force to remove"
+                kept.append({"path": rel, "reason": reason})
                 continue
-        elif sha256_file(p) != digest and not force:
-            kept.append({"path": rel, "reason": "edited since apply; keeping it (use --force to remove)"})
+            p.unlink()
+        except PermissionError:
+            kept.append({"path": rel, "reason": LOCKED})
             continue
-        p.unlink()
         removed.append(rel)
     if kept:
         return {"removed": removed, "kept": kept, "complete": False}
     # Generated run outputs are gitignored by eqk itself; remove them with the rest.
     for sub in RUN_OUTPUT_DIRS:
         if sub not in preexisting:
-            shutil.rmtree(root / QUALITY_DIR / sub, ignore_errors=True)
-    mpath.unlink()
+            for left in _remove_tree(root / QUALITY_DIR / sub):
+                kept.append({"path": left.relative_to(root).as_posix(), "reason": LOCKED})
+    if not kept:
+        try:
+            mpath.unlink()  # last: while it exists, revert can be run again
+        except PermissionError:
+            kept.append({"path": MANIFEST, "reason": LOCKED})
+    if kept:
+        return {"removed": removed, "kept": kept, "complete": False}
     qdir = root / QUALITY_DIR
-    if qdir.is_dir() and not any(qdir.iterdir()):
-        qdir.rmdir()
+    try:
+        if not any(qdir.iterdir()):
+            qdir.rmdir()
+    except OSError:  # in use, e.g. as a program's current directory: an empty folder stays
+        pass
     return {"removed": removed, "kept": [], "complete": True}

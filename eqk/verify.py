@@ -47,7 +47,9 @@ def _text(data: bytes | str | None) -> str:
 
 def _tool_version(exe: str, root: Path) -> str | None:
     try:
-        p = subprocess.run([exe, "--version"], cwd=root, capture_output=True, text=True, timeout=30)
+        p = subprocess.run(
+            [exe, "--version"], cwd=root, capture_output=True, encoding="utf-8", errors="replace", timeout=30
+        )
     except (OSError, subprocess.TimeoutExpired):
         return None
     out = (p.stdout or p.stderr).strip().splitlines()
@@ -62,6 +64,10 @@ def _tool_env(out_dir: Path) -> dict:
     env["MYPY_CACHE_DIR"] = str(cache / "mypy")
     env["PYTEST_ADDOPTS"] = (env.get("PYTEST_ADDOPTS", "") + " -p no:cacheprovider").strip()
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    # eqk reads tool output as UTF-8; Python tools on Windows would write the ANSI code page.
+    # Not PYTHONUTF8: that also changes open() in the project's own tests, so a run under eqk
+    # could pass where the same run without eqk fails.
+    env["PYTHONIOENCODING"] = "utf-8"
     return env
 
 
@@ -79,6 +85,24 @@ def _blank(check: dict, gate: bool) -> dict:
         "summary": {"errors": [], "warnings": []},
         "limitations": [],
     }
+
+
+def _communicate(p: subprocess.Popen[str], timeout: float) -> tuple[str, str]:
+    """p.communicate(timeout) that Ctrl+C can interrupt on Windows.
+
+    There communicate() waits for reader threads, and older Pythons (seen on 3.11) deliver
+    KeyboardInterrupt only when such a wait returns. Calling it again loses no output.
+    """
+    if sys.platform != "win32":
+        return p.communicate(timeout=timeout)
+    end = time.monotonic() + timeout
+    while True:
+        left = end - time.monotonic()
+        try:
+            return p.communicate(timeout=min(0.5, max(left, 0)))
+        except subprocess.TimeoutExpired:
+            if left <= 0.5:
+                raise
 
 
 def run_check(
@@ -142,7 +166,7 @@ def run_check(
                 p.kill()
 
         try:
-            stdout, stderr = p.communicate(timeout=timeout)
+            stdout, stderr = _communicate(p, timeout)
             code, output = p.returncode, _text(stdout) + _text(stderr)
         except subprocess.TimeoutExpired:
             kill_group()

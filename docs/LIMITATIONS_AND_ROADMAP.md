@@ -20,9 +20,11 @@
   `"eslintConfig"` key in `package.json` is not detected (so `ts.lint` stays
   `not_applicable`).
 - Skill evals are written, not executed.
-- **Windows process handling.** A timed-out check's whole process tree is ended with
-  `taskkill /F /T` (tested on CI). Ctrl+C on Windows uses the same kill but is untested,
-  and Windows has no equivalent of the POSIX "killed by a signal → unknown" rule.
+- **Ending eqk with SIGKILL on macOS leaves the tools running.** SIGTERM, SIGHUP and Ctrl+C are
+  handled, SIGKILL cannot be. On Windows the system ends the tools with eqk in every case, unless
+  a tool starts a process that breaks away from its job.
+- **Windows has no "killed by a signal" rule.** On POSIX a tool that dies from a signal is
+  `unknown`; a crashed tool on Windows returns an ordinary exit code and counts as `fail`.
 - **Undoing an adoption with `git reset` leaves run outputs behind.** eqk's ignored run
   outputs (`.quality/evidence|reports|cache`) stay on disk; a later `apply` treats them as
   pre-existing and `revert` then keeps them (this fails toward keeping data). Remove them

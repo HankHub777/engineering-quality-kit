@@ -4,7 +4,7 @@ Run: 2026-12-02 (after review round 4, G-5 and G-6; first run 2026-11-09), macOS
 tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 [poc-evidence/environment.txt](poc-evidence/environment.txt).
 
-Reproduce: put the tools on `PATH`, then `scripts/poc_evidence.sh`.
+Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 
 **Result: 89 tests, 89 passed, 0 skipped** ([test-run.txt](poc-evidence/test-run.txt)).
 

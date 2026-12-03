@@ -2,7 +2,7 @@
 name: quality-adoption
 description: Add, check, or remove lint/type/test quality gates in a Python, TypeScript or docs repository using engineering-quality-kit (eqk), with evidence-backed results. Use when asked to "set up quality checks", "add linting/tests to this repo", "is this repo passing its checks", or to adopt quality tooling in an existing project without breaking its setup. Not for writing the tests themselves or fixing the lint findings.
 metadata:
-  version: 0.1.2
+  version: 0.1.3
   requires: eqk >= 0.1.0, Python 3.11+
 ---
 
@@ -45,7 +45,13 @@ eqk revert  [PATH]
 
 Exit codes: 0 pass · 1 gate failed · 2 incomplete · 3 not applied · 4 usage/state error ·
 5 internal eqk error (report it as an eqk bug, never as a quality result) ·
-130 in a shell (−2 from `subprocess`) interrupted by Ctrl+C: no report was written.
+130 in a shell (−2 from `subprocess`) interrupted by Ctrl+C, 143 stopped by SIGTERM: no
+report was written, so there is no result.
+
+**Time limits.** `verify` allows 900 s per check. If your own commands are cut off sooner, pass
+`--timeout SECONDS` below your limit: a check that times out is reported as `unknown`, while a
+killed `eqk` leaves no report at all. Split long runs with `--only`, one check at a time; each
+such run is `incomplete` overall, so report the single checks, not an overall pass.
 
 ## Choosing a profile
 

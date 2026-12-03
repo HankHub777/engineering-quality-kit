@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import json
@@ -13,11 +14,12 @@ import sys
 import tempfile
 import time
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 from unittest import mock
 
 from eqk import adoption, cli, inspection, profiles
-from eqk.util import UsageError, redact
+from eqk.util import UsageError, _path_re, redact
 from eqk import verify as verify_mod
 from eqk.verify import overall, validate_invariants
 
@@ -281,7 +283,8 @@ class ApplyPartialFailure(TempRepo):
             res = adoption.apply(self.root, pid)
             for item in res["manifest"]["created"]:
                 seen.add(item["path"])
-                self.assertEqual(item["sha256"], adoption.sha256_file(self.root / item["path"]), (pid, item))
+                written = (self.root / item["path"]).read_bytes()
+                self.assertEqual(item["sha256"], hashlib.sha256(written).hexdigest(), (pid, item))
             self.assertTrue(adoption.revert(self.root)["complete"])
         self.assertTrue({".quality/eqk.json", ".quality/.gitignore", "ruff.toml", ".markdownlint.jsonc"} <= seen, seen)
 
@@ -494,8 +497,8 @@ def tree(path: Path) -> dict[str, bytes]:
     return {p.relative_to(path).as_posix(): p.read_bytes() if p.is_file() else b"<dir>" for p in path.rglob("*")}
 
 
-class QualityDirSymlinks(TempRepo):
-    """N-2: eqk never writes or deletes through a symlink in .quality."""
+class QualityDirVictim(TempRepo):
+    """A directory outside the repo that a link in .quality could make eqk damage."""
 
     def victim(self) -> Path:
         v = self.base / "victim"
@@ -509,6 +512,10 @@ class QualityDirSymlinks(TempRepo):
             code = cli.main([*args, str(self.root)])
         self.stderr = err.getvalue()
         return code
+
+
+class QualityDirSymlinks(QualityDirVictim):
+    """N-2: eqk never writes or deletes through a symlink in .quality."""
 
     def test_revert_refuses_symlinked_quality_dir(self) -> None:
         v = self.victim()
@@ -620,6 +627,147 @@ class AtomicReports(TempRepo):
         plain = self.base / "plain"
         plain.write_text("x")
         self.assertEqual((rdir / "latest.json").stat().st_mode, plain.stat().st_mode)
+
+
+class CrlfCheckout(TempRepo):
+    """W-3: git's core.autocrlf rewrites eqk's files with CRLF; that is not a human edit."""
+
+    def apply(self) -> list[Path]:
+        (self.root / "a.py").write_text("x = 1\n")
+        created = adoption.apply(self.root, "python-data")["manifest"]["created"]
+        return [self.root / c["path"] for c in created]
+
+    def test_revert_removes_crlf_files(self) -> None:
+        for f in self.apply():
+            f.write_bytes(f.read_bytes().replace(b"\n", b"\r\n"))
+        res = adoption.revert(self.root)
+        self.assertEqual(res["kept"], [])
+        self.assertFalse((self.root / ".quality").exists())
+
+    def test_a_human_edit_in_a_crlf_file_is_still_kept(self) -> None:
+        self.apply()
+        f = self.root / "ruff.toml"
+        f.write_bytes(f.read_bytes().replace(b"\n", b"\r\n") + b"line-length = 88\r\n")
+        self.assertEqual([k["path"] for k in adoption.revert(self.root)["kept"]], ["ruff.toml"])
+
+    def test_partial_file_with_crlf(self) -> None:
+        content = "one\ntwo\nthree\n"
+        (self.root / ".quality").mkdir()
+        (self.root / "f.txt").write_bytes(b"one\r\ntwo\r\nth")
+        entry = {"path": "f.txt", "sha256": "0" * 64, "complete": False, "expected": content}
+        (self.root / adoption.MANIFEST).write_text(json.dumps({"created": [entry]}))
+        self.assertTrue(adoption.revert(self.root)["complete"])
+
+
+class Junctions(QualityDirVictim):
+    """W-4: a Windows junction needs no privilege and is not a symlink to os.path.islink()."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        if sys.platform != "win32":
+            self.skipTest("needs Windows junctions")
+
+    def junction(self, target: Path, link: Path) -> None:
+        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)
+
+    def test_quality_dir_is_a_junction(self) -> None:
+        v = self.victim()
+        before = tree(v)
+        self.junction(v, self.root / ".quality")
+        for args in (["revert"], ["apply", "--profile", "minimal", "--yes"], ["verify"]):
+            with self.subTest(args=args):
+                self.assertEqual(self.run_cli(*args), 4, self.stderr)
+                self.assertEqual(tree(v), before)
+
+    def test_junction_inside_quality_dir(self) -> None:
+        v = self.victim()
+        before = tree(v)
+        adoption.apply(self.root, "minimal")
+        for name in ("reports", "evidence", "cache"):
+            with self.subTest(name=name):
+                link = self.root / ".quality" / name
+                self.junction(v, link)
+                for args in (["verify"], ["revert"]):
+                    self.assertEqual(self.run_cli(*args), 4, (args, self.stderr))
+                    self.assertEqual(tree(v), before, args)
+                link.rmdir()
+
+
+class LockedFiles(TempRepo):
+    """W-5: revert explains files it may not delete, keeps the manifest and can be repeated."""
+
+    def run_revert(self) -> int:
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+                code = cli.main(["revert", str(self.root)])
+        self.output = out.getvalue() + err.getvalue()
+        return code
+
+    @contextlib.contextmanager
+    def undeletable(self, f: Path) -> Iterator[None]:
+        if sys.platform == "win32":
+            with open(f, "rb"):  # Python opens without FILE_SHARE_DELETE, like most programs
+                yield
+        else:
+            if os.geteuid() == 0:
+                self.skipTest("needs POSIX permissions and a non-root user")
+            f.parent.chmod(0o500)
+            try:
+                yield
+            finally:
+                f.parent.chmod(0o700)
+
+    def check_locked(self, rel: str) -> None:
+        before = tree(self.root)
+        adoption.apply(self.root, "minimal")
+        log = self.root / ".quality/evidence/run/x.log"
+        log.parent.mkdir(parents=True)
+        log.write_text("x")
+        with self.undeletable(self.root / rel):
+            self.assertEqual(self.run_revert(), 4, self.output)
+            self.assertIn("could not delete", self.output)
+            self.assertIn(rel, self.output)
+            self.assertTrue((self.root / adoption.MANIFEST).is_file())
+        self.assertEqual(self.run_revert(), 0, self.output)
+        self.assertEqual(tree(self.root), before)
+        self.assertFalse((self.root / ".quality").exists())
+
+    def test_created_file(self) -> None:
+        self.check_locked(".quality/eqk.json")
+
+    def test_run_output(self) -> None:
+        self.check_locked(".quality/evidence/run/x.log")
+
+
+class WindowsPaths(TempRepo):
+    """W-7: findings and redaction work for the way Windows tools spell paths."""
+
+    def test_locations(self) -> None:
+        for line in (
+            r"src\a.py:1:1: F401 unused import",
+            r"tests\test_a.py:12: AssertionError",
+            r"C:\x\a.ts(1,2): error TS2322: no",
+            r"C:/x/a.py:3:4: E1 bad",
+            "src/a.py:1:1: F401 unused import",
+        ):
+            self.assertTrue(verify_mod.LOCATION_RE.search(line), line)
+
+    def test_path_spellings(self) -> None:
+        path = r"C:\Users\Me\my.repo"
+        spellings = (path, "C:/Users/Me/my.repo", path.lower(), path.upper(), path.replace("\\", "\\\\"))
+        for spelling in spellings:
+            with self.subTest(spelling=spelling):
+                self.assertEqual(_path_re(path, windows=True).sub("<repo>", f"{spelling}\\a.py"), "<repo>\\a.py")
+        self.assertIsNone(_path_re(path, windows=True).search(r"C:\Users\Me\myXrepo"))
+        self.assertIsNone(_path_re("/home/me/repo", windows=False).search("/home/ME/repo"))
+
+    def test_redaction_on_windows(self) -> None:
+        if sys.platform != "win32":
+            self.skipTest("needs Windows paths")
+        for base, want in ((self.root, "<repo>"), (Path.home(), "~")):
+            for spelling in (str(base), base.as_posix(), str(base).lower(), repr(str(base))[1:-1]):
+                with self.subTest(spelling=spelling):
+                    self.assertEqual(redact(f"at {spelling} end", self.root), f"at {want} end")
 
 
 RUN_CHECK_DRIVER = """
