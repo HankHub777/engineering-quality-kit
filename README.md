@@ -44,7 +44,7 @@ eqk inspect PATH                         # read-only
 eqk plan    PATH --profile python-data   # what would change (diff), nothing written
 eqk apply   PATH --profile python-data --yes
 eqk verify  PATH                         # report -> PATH/.quality/reports/latest.json
-eqk revert  PATH                         # remove exactly what apply created
+eqk revert  PATH [--remove-links]        # remove exactly what apply created
 ```
 
 | Exit code | Meaning |
@@ -80,6 +80,11 @@ manifest `.quality/applied.json`.
   never edits, reformats, or deletes existing files, CI, pre-commit, or merge policy.
 - `verify` keeps tool caches in `.quality/cache/` and writes nothing into an
   un-adopted repo (report goes to a temp dir or `--out`).
+- `revert` never follows a link in `.quality`. It cleans up inside the repository, lists the link
+  and the recorded files behind it, and exits 4. `--remove-links` removes the links themselves,
+  never what they point to.
+- `revert` deletes only files that eqk itself can create, never others named in `applied.json`,
+  not even with `--force`.
 - `revert` deletes only files whose hash still matches what apply wrote; edited
   files are kept and listed.
 - Reports contain a hashed project id, never paths; tool output is redacted for

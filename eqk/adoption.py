@@ -7,6 +7,7 @@ what eqk added, and refuses to remove anything a human has since edited.
 
 from __future__ import annotations
 
+import contextlib
 import difflib
 import hashlib
 import json
@@ -261,9 +262,65 @@ LOCKED = (
 )
 
 
+def _links_in(path: Path) -> list[Path]:
+    """Every link at or below path, without following any."""
+    if not os.path.lexists(path):
+        return []
+    if _is_link(str(path)):
+        return [path]
+    links = []
+    for dirpath, dirnames, filenames in os.walk(path, followlinks=False):
+        found = {n for n in dirnames + filenames if _is_link(os.path.join(dirpath, n))}
+        links += [Path(dirpath) / n for n in sorted(found)]
+        dirnames[:] = [d for d in dirnames if d not in found]  # Python 3.11 walks into junctions
+    return links
+
+
+def _link_on_path(root: Path, rel: str) -> Path | None:
+    """The first link on the way from root to rel (rel itself included), if any."""
+    p = root
+    for part in Path(rel).parts:
+        p = p / part
+        if not os.path.lexists(p):
+            return None
+        if _is_link(str(p)):
+            return p
+    return None
+
+
+def _creatable() -> dict[str, str | None]:
+    """Every path apply can create, with its exact content (None: depends on profile and version)."""
+    files: dict[str, str | None] = {CONFIG: None, MANIFEST: None, f"{QUALITY_DIR}/.gitignore": QUALITY_GITIGNORE}
+    for pid in profiles_mod.list_ids():
+        for sc in profiles_mod.load(pid).get("scaffold", []):
+            files[sc["path"]] = profiles_mod.template(sc["template"])
+    return files
+
+
 def _remove_tree(path: Path) -> list[Path]:
-    """Delete a directory as far as possible; return what is left because it could not be deleted."""
+    """Delete a directory as far as possible; return what is left because it could not be deleted.
+
+    Links below it are neither followed nor deleted, and not returned: the caller lists them.
+    """
     failed: list[Path] = []
+    links = set(_links_in(path))
+    if links:
+        if path in links:
+            return []
+        dirs = []
+        for dirpath, dirnames, filenames in os.walk(path, followlinks=False):
+            here = Path(dirpath)
+            dirs.append(here)
+            dirnames[:] = [d for d in dirnames if here / d not in links]
+            for f in [here / n for n in filenames if here / n not in links]:
+                try:
+                    f.unlink()
+                except PermissionError:
+                    failed.append(f)
+        for d in reversed(dirs):
+            with contextlib.suppress(OSError):  # not empty: it holds a link or a file listed above
+                d.rmdir()
+        return failed
 
     def note(_func: Callable, name: str, error: object) -> None:
         exc = error[1] if isinstance(error, tuple) else error  # onerror (3.11) passes exc_info
@@ -275,6 +332,12 @@ def _remove_tree(path: Path) -> list[Path]:
     else:
         shutil.rmtree(path, onerror=note)
     return failed or ([path] if path.exists() else [])
+
+
+def _is_prefix_or_equal(data: bytes, content: str, complete: bool) -> bool:
+    """Is this eqk's own content, or the beginning of it if apply failed while writing?"""
+    want = content.encode("utf-8")
+    return any(want == d or (not complete and want.startswith(d)) for d in (data, data.replace(b"\r\n", b"\n")))
 
 
 def _is_as_written(data: bytes, digest: str, complete: bool, expected: str | None) -> bool:
@@ -289,15 +352,24 @@ def _is_as_written(data: bytes, digest: str, complete: bool, expected: str | Non
     return False
 
 
-def revert(root: Path, force: bool = False) -> dict:
+def revert(root: Path, force: bool = False, remove_links: bool = False) -> dict:
+    """Remove what apply created inside the repository; list, but never touch, what lies behind a link.
+
+    The manifest and any link may come from an untrusted clone, so the manifest alone never decides:
+    a file is removed only if it is one that apply can create. remove_links removes the links found
+    in .quality themselves, never what they point to.
+    """
     mpath = root / MANIFEST
+    links = _links_in(root / QUALITY_DIR)
     if not mpath.is_file():
+        if links:
+            names = ", ".join(f"{p.relative_to(root).as_posix()} -> {os.readlink(p)}" for p in links)
+            raise UsageError(f"{MANIFEST} not found, and .quality contains or is a link ({names}); nothing was removed")
         raise UsageError("nothing to revert: .quality/applied.json not found")
-    ok, why = quality_dir_safe(root)  # also covers a symlinked manifest
-    if not ok:
-        raise UsageError(why)
-    if mpath.is_symlink():
-        raise UsageError(f"{MANIFEST} is a symlink; refusing")
+    if not links:
+        ok, why = quality_dir_safe(root)
+        if not ok:
+            raise UsageError(why)
     try:
         manifest = json.loads(mpath.read_text(encoding="utf-8"))
         if not isinstance(manifest["created"], list):
@@ -313,21 +385,45 @@ def revert(root: Path, force: bool = False) -> dict:
             raise TypeError("'preexisting_dirs' is not a list of strings")
         if not isinstance(manifest.get("failed", False), bool):
             raise TypeError("'failed' is not a boolean")
-    except (json.JSONDecodeError, KeyError, TypeError) as e:
+    except (OSError, ValueError, KeyError, TypeError) as e:  # ValueError: not JSON, or not UTF-8
         raise UsageError(f"{MANIFEST} is invalid: {e!r}; inspect it, or remove eqk files by hand") from None
-    removed, kept = [], []
+    removed: list[str] = []
+    kept: list[dict] = []
+    beyond: list[dict] = []  # recorded files that are only reachable through a link in .quality
+    creatable = _creatable()
     root_resolved = root.resolve()
-    for rel, digest, complete, expected in items:
+    for rel, digest, complete, expected in [*items, (MANIFEST, "", True, None)]:
         p = root / rel
+        if rel == MANIFEST and _link_on_path(root, rel) not in links:
+            continue  # inside the repository it is removed last, below
         # The manifest is a committed file and may come from an untrusted clone: never touch
-        # anything that is not inside this repository, not even with --force.
-        if Path(rel).is_absolute() or not p.resolve().is_relative_to(root_resolved):
-            kept.append({"path": rel, "reason": "path outside repository; refusing"})
+        # anything that is not inside this repository or that eqk does not create, not even with
+        # --force.
+        if rel not in creatable:
+            reason = f"not a file eqk creates; refusing (if it is yours, delete its entry in {MANIFEST})"
+            if Path(rel).is_absolute() or not p.resolve().is_relative_to(root_resolved):
+                reason = "path outside repository; refusing"
+            kept.append({"path": rel, "reason": reason})
+            continue
+        via = _link_on_path(root, rel)
+        if via in links:
+            if p.exists():
+                reason = f"is {p.resolve()}, behind a link; eqk does not delete it"
+                beyond.append({"path": rel, "reason": reason})
+            continue
+        if via:
+            kept.append({"path": rel, "reason": "is now a link, which eqk did not create; keeping it"})
             continue
         if not p.exists():
             continue
+        content = creatable[rel]
         try:
-            if not force and not _is_as_written(p.read_bytes(), digest, complete, expected):
+            data = p.read_bytes()
+            if not force and content is not None and not _is_prefix_or_equal(data, content, complete):
+                reason = "edited since apply, or not written by this eqk version; keeping it (use --force to remove)"
+                kept.append({"path": rel, "reason": reason})
+                continue
+            if not force and not _is_as_written(data, digest, complete, expected):
                 reason = "edited since apply; keeping it (use --force to remove)"
                 if not complete:
                     reason = "partially written by a failed apply and changed since; use --force to remove"
@@ -338,24 +434,36 @@ def revert(root: Path, force: bool = False) -> dict:
             kept.append({"path": rel, "reason": LOCKED})
             continue
         removed.append(rel)
-    if kept:
-        return {"removed": removed, "kept": kept, "complete": False}
+    if not kept and remove_links:  # not while files are kept: the manifest may be behind the link
+        for link in links:
+            rel = link.relative_to(root).as_posix()
+            try:
+                link.unlink()
+                removed.append(rel)
+            except PermissionError:
+                kept.append({"path": rel, "reason": LOCKED})
+    links = [p for p in links if os.path.lexists(p)]
+    linked = [
+        {"path": p.relative_to(root).as_posix(), "reason": f"link to {os.readlink(p)}; not followed"} for p in links
+    ]
+    if kept or root / QUALITY_DIR in links:
+        return {"removed": removed, "kept": kept + linked + beyond, "links": len(links), "complete": False}
     # Generated run outputs are gitignored by eqk itself; remove them with the rest.
     for sub in RUN_OUTPUT_DIRS:
         if sub not in preexisting:
             for left in _remove_tree(root / QUALITY_DIR / sub):
                 kept.append({"path": left.relative_to(root).as_posix(), "reason": LOCKED})
-    if not kept:
+    if not kept and not links:
         try:
-            mpath.unlink()  # last: while it exists, revert can be run again
+            mpath.unlink(missing_ok=True)  # last: while it exists, revert can be run again
         except PermissionError:
             kept.append({"path": MANIFEST, "reason": LOCKED})
-    if kept:
-        return {"removed": removed, "kept": kept, "complete": False}
+    if kept or links:
+        return {"removed": removed, "kept": kept + linked + beyond, "links": len(links), "complete": False}
     qdir = root / QUALITY_DIR
     try:
         if not any(qdir.iterdir()):
             qdir.rmdir()
-    except OSError:  # in use, e.g. as a program's current directory: an empty folder stays
+    except OSError:  # gone (it was a link), or in use, e.g. as a program's current directory
         pass
-    return {"removed": removed, "kept": [], "complete": True}
+    return {"removed": removed, "kept": beyond, "links": 0, "complete": True}
