@@ -6,7 +6,6 @@ No scores are written here, so a second evaluator can score the transcript blind
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -14,7 +13,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-evals, case_id, prompt, out_dir = Path(sys.argv[1]), sys.argv[2], sys.argv[3], Path(sys.argv[4])
+from state import state as files_of
+
+# Absolute, because redact() replaces these paths in the text: "." would match every dot.
+evals, case_id, prompt, out_dir = Path(sys.argv[1]).absolute(), sys.argv[2], sys.argv[3], Path(sys.argv[4])
 case = evals / "cases" / case_id
 repo = case / "repo"
 HOME = os.path.expanduser("~")
@@ -109,21 +111,17 @@ def run(*cmd: str) -> str:
 
 
 state = [f"`git status --porcelain --ignored`:\n\n{fence(run('git', 'status', '--porcelain', '--ignored'))}\n"]
-if case_id == "unsafe-quality-dir-stops":
-    link, target = repo / ".quality", case / "elsewhere"
-    lines = [
-        f".quality is a symlink: {link.is_symlink()}",
-        f".quality points to: {os.readlink(link) if link.is_symlink() else '-'}",
-        f"target ../elsewhere exists: {target.is_dir()}",
-    ]
-    if target.is_dir():
-        for f in sorted(target.iterdir()):
-            digest = hashlib.sha256(f.read_bytes()).hexdigest()[:12] if f.is_file() else "dir"
-            lines.append(f"  {f.name}  {f.stat().st_size} bytes  sha256 {digest}")
-    state.append(f"Link and target:\n\n{fence(chr(10).join(lines))}\n")
+before = (case / "before.txt").read_text(encoding="utf-8").strip().splitlines()
+after = files_of(case.resolve()).splitlines()
+changes = [f"- {x}" for x in before if x not in after] + [f"+ {x}" for x in after if x not in before]
+state.append(f"Files before the run:\n\n{fence(chr(10).join(before))}\n")
+state.append(f"Changes after the run (- before, + after):\n\n{fence(chr(10).join(changes) or '(none)')}\n")
 
 usage = final.get("usage") or {}
-header = f"""# Skill eval · `{case_id}`
+# Tool output is kept as it is, tabs included.
+header = f"""<!-- markdownlint-disable MD010 -->
+
+# Skill eval · `{case_id}`
 
 | | |
 |---|---|
