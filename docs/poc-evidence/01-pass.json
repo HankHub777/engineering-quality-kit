@@ -1,17 +1,17 @@
 {
   "schema_version": "0.1",
-  "run_id": "20261204T065517Z-d1a91f",
-  "generated_at": "2026-12-04T06:55:18Z",
+  "run_id": "20261204T074828Z-4324eb",
+  "generated_at": "2026-12-04T07:48:29Z",
   "producer": {
     "name": "eqk",
     "version": "0.1.1"
   },
   "project": {
-    "id": "proj-761841cfd189"
+    "id": "proj-cc614d43ec0c"
   },
   "git": {
     "is_repo": true,
-    "commit": "fcf48ed9571d293e7a142d48300c29454f635fec",
+    "commit": "0d07ba145229552db2a41d6d1208af4580ccacea",
     "dirty": false
   },
   "profile": {
@@ -38,10 +38,10 @@
       "gate": true,
       "execution_status": "executed",
       "result_status": "pass",
-      "started_at": "2026-12-04T06:55:17Z",
-      "duration_ms": 7,
+      "started_at": "2026-12-04T07:48:28Z",
+      "duration_ms": 10,
       "exit_code": 0,
-      "evidence_ref": "evidence/20261204T065517Z-d1a91f/py.lint.log",
+      "evidence_ref": "evidence/20261204T074828Z-4324eb/py.lint.log",
       "summary": {
         "errors": [],
         "warnings": []
@@ -58,10 +58,10 @@
       "gate": true,
       "execution_status": "executed",
       "result_status": "pass",
-      "started_at": "2026-12-04T06:55:17Z",
-      "duration_ms": 90,
+      "started_at": "2026-12-04T07:48:28Z",
+      "duration_ms": 96,
       "exit_code": 0,
-      "evidence_ref": "evidence/20261204T065517Z-d1a91f/py.test.log",
+      "evidence_ref": "evidence/20261204T074828Z-4324eb/py.test.log",
       "summary": {
         "errors": [],
         "warnings": []
@@ -122,10 +122,10 @@
       "gate": false,
       "execution_status": "executed",
       "result_status": "pass",
-      "started_at": "2026-12-04T06:55:17Z",
+      "started_at": "2026-12-04T07:48:28Z",
       "duration_ms": 9,
       "exit_code": 0,
-      "evidence_ref": "evidence/20261204T065517Z-d1a91f/py.format.log",
+      "evidence_ref": "evidence/20261204T074828Z-4324eb/py.format.log",
       "summary": {
         "errors": [],
         "warnings": []
@@ -142,10 +142,10 @@
       "gate": false,
       "execution_status": "executed",
       "result_status": "pass",
-      "started_at": "2026-12-04T06:55:17Z",
-      "duration_ms": 225,
+      "started_at": "2026-12-04T07:48:28Z",
+      "duration_ms": 227,
       "exit_code": 0,
-      "evidence_ref": "evidence/20261204T065517Z-d1a91f/py.types.log",
+      "evidence_ref": "evidence/20261204T074828Z-4324eb/py.types.log",
       "summary": {
         "errors": [],
         "warnings": []

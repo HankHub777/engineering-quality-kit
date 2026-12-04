@@ -1,12 +1,12 @@
 # P0 PoC report
 
-Run: 2026-12-04 (after review round 4, step 4c: `revert` with links, eqk 0.1.1; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
+Run: 2026-12-04 (after review round 4, step 4d: `revert` with links and forged records, eqk 0.1.1; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
 tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 [poc-evidence/environment.txt](poc-evidence/environment.txt).
 
 Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 
-**Result: 115 tests, 110 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
+**Result: 121 tests, 116 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
 5 skips are the "needs Windows …" tests; they run on the Windows CI jobs.
 
 ## Acceptance criteria
@@ -240,7 +240,7 @@ R-5 on Windows with the W-4 check (Windows Server 2025, Python 3.13.17, 4 CPUs, 
 81 ms, 421 ms and 1,714 ms for 10,000, 50,000 and 200,000 files in `.quality/cache`. 50,000
 files stays under the 1-second limit.
 
-## `revert` with links and forged records (round 4, step 4c)
+## `revert` with links and forged records (round 4, steps 4c and 4d)
 
 Branch `fix/revert-links`, eqk 0.1.1; details in [reviews/review-round-4.md](reviews/review-round-4.md).
 
@@ -248,6 +248,9 @@ Branch `fix/revert-links`, eqk 0.1.1; details in [reviews/review-round-4.md](rev
 |---|---|---|---|---|
 | G-8 | A forged `applied.json` made `revert` delete the user's own file in the repository (exit 0) | yes | only files that `apply` can create are removed, also with `--force` | `ForgedManifest` |
 | R-12 | A link in or at `.quality` made `revert` remove nothing at all | yes | clean up inside the repository, list the link and the files behind it, exit 4; `--remove-links` removes only the links | `RevertWithLinks` |
+| G-9 | A forged record still made `revert` delete a foreign `.quality/eqk.json` and the user's files in `evidence/` and `reports/` | yes | content and file names must be eqk's own | `ForgedManifest` |
+| G-10 | The message for an invalid record behind a link printed that file's content | yes | a linked `applied.json` is not read; messages never quote the content | `RevertWithLinks` |
+| R-13, R-14 | `--remove-links` could leave a state that cannot be retried, or be blocked by a forged entry | yes | see the review file | `RevertWithLinks` |
 
 ## Not verified (honest gaps)
 
@@ -274,5 +277,7 @@ Branch `fix/revert-links`, eqk 0.1.1; details in [reviews/review-round-4.md](rev
   (2026-12-04): 19 of 21 pass, 2 fail, both because the agent stopped at an unsafe `.quality` before
   running `eqk revert` ([results](reviews/skill-evals/2026-12-skill-0.1.4/README.md)). With skill 0.1.5 and eqk 0.1.1,
   the two `revert` cases pass 8 of 8 ([results](reviews/skill-evals/2026-12-skill-0.1.5/README.md)).
+  With skill 0.1.6, four cases: 16 of 17 pass, 1 unclear
+  ([results](reviews/skill-evals/2026-12-skill-0.1.6/README.md)).
   Not a rate, and not yet scored by a second evaluator.
 - Redaction is pattern-based; it is a safety net, not a guarantee.

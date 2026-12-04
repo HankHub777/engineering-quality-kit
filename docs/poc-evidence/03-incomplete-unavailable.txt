@@ -1,5 +1,5 @@
 # Quality result: INCOMPLETE
-profile python-data 0.1.1 · commit fcf48ed957 · run 20261204T065518Z-87ef47
+profile python-data 0.1.1 · commit 0d07ba1452 · run 20261204T074829Z-58b3fb
 
 - ???? py.lint (gate) [unavailable]
     ✗ tool 'ruff' not found in repo .venv/venv, node_modules/.bin or PATH; eqk does not install tools. Install: pip install ruff

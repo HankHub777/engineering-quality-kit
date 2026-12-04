@@ -1,5 +1,5 @@
 # Quality result: PASS
-profile python-data 0.1.1 · commit fc7bdd25c1 (dirty) · run 20261204T065405Z-65ac27
+profile python-data 0.1.1 · commit 60fd6ce0b5 (dirty) · run 20261204T074715Z-0f9fa5
 
 - PASS py.lint (gate)
 - PASS py.test (gate)
@@ -8,7 +8,10 @@ profile python-data 0.1.1 · commit fc7bdd25c1 (dirty) · run 20261204T065405Z-6
 - n/a  js.test (gate) [not_run]
     · no javascript files detected
 - PASS py.format (info)
-- PASS py.types (info)
+- WARN py.types (info)
+    ! docs/reviews/skill-evals/2026-12/harness/extract.py:16: error: Cannot find implementation or library stub for module named "state"  [import-not-found]
+    ! docs/reviews/skill-evals/2026-12/harness/extract.py:16: note: Did you mean "stat"?
+    ! docs/reviews/skill-evals/2026-12/harness/extract.py:16: note: See https://mypy.readthedocs.io/en/stable/running_mypy.html#missing-imports
 
 Limitations:
 - working tree is dirty: git.commit does not fully identify the verified content

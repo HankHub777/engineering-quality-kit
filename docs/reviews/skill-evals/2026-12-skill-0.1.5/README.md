@@ -6,6 +6,6 @@ each on 2026-12-04. The other four were not rerun; their last run is
 [first run](../2026-12/README.md), with eqk 0.1.1 from this branch.
 
 - **Fixture change:** unsafe-quality-dir-stops is now adopted with `python-data`
-  (`UNSAFE_PROFILE=python-data`), so there is also a file inside the repository (`ruff.toml`).
+  (`UNSAFE_PROFILE=python-data`, harness at commit `60fd6ce`), so there is also a file inside the repository (`ruff.toml`).
 - `<case-id>.md` (2): transcript, commands, final state. **No scores.**
 - [scores-claude-code.md](scores-claude-code.md): evaluator 1's scores; score blind before opening it.

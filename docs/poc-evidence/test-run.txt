@@ -27,7 +27,13 @@ test_broken_configs_warn_outside_configs (tests.test_unit.DetectWarnings.test_br
 test_no_warnings_key_is_empty_list (tests.test_unit.DetectWarnings.test_no_warnings_key_is_empty_list) ... ok
 test_truncated_scan_warns_and_reaches_report (tests.test_unit.FileScanCap.test_truncated_scan_warns_and_reaches_report) ... ok
 test_a_file_eqk_never_creates_is_kept (tests.test_unit.ForgedManifest.test_a_file_eqk_never_creates_is_kept) ... ok
+test_a_foreign_eqk_json_is_kept (tests.test_unit.ForgedManifest.test_a_foreign_eqk_json_is_kept)
+G-9: a matching hash in the record does not make a file eqk's. ... ok
 test_every_profile_can_still_be_reverted (tests.test_unit.ForgedManifest.test_every_profile_can_still_be_reverted) ... ok
+test_force_is_not_suggested_without_a_warning (tests.test_unit.ForgedManifest.test_force_is_not_suggested_without_a_warning)
+G-8: --force does delete a config the record names, so the message must say to look first. ... ok
+test_foreign_files_among_the_run_outputs_are_kept (tests.test_unit.ForgedManifest.test_foreign_files_among_the_run_outputs_are_kept)
+G-9: evidence/ and reports/ are not deleted wholesale because the record does not list them. ... ok
 test_the_users_own_config_is_kept (tests.test_unit.ForgedManifest.test_the_users_own_config_is_kept)
 The path is one eqk can create, but the content is not eqk's. ... ok
 test_python_m_does_not_import_what_eqk_needs_from_the_repo (tests.test_unit.ImportsFromCurrentDirectory.test_python_m_does_not_import_what_eqk_needs_from_the_repo) ... ok
@@ -56,7 +62,7 @@ test_apply_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.tes
 test_normal_adopted_repo_is_safe (tests.test_unit.QualityDirSymlinks.test_normal_adopted_repo_is_safe) ... ok
 test_revert_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.test_revert_refuses_symlinked_quality_dir) ... ok
 test_verify_refuses_symlinked_report (tests.test_unit.QualityDirSymlinks.test_verify_refuses_symlinked_report) ... kept    .quality (link to ../victim; not followed)
-kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-qxoz5txu/victim/applied.json, behind a link; eqk does not delete it)
+kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-mxjkv0rm/victim/applied.json, behind a link; eqk does not delete it)
 Not finished: .quality is or contains a link. The repository may have been crafted to make
 tools delete files elsewhere, or someone set the link up on purpose. Your choice:
   - leave it as it is
@@ -68,6 +74,12 @@ test_paths_and_secrets (tests.test_unit.Redaction.test_paths_and_secrets) ... ok
 test_redaction_stays_on_one_line (tests.test_unit.Redaction.test_redaction_stays_on_one_line) ... ok
 test_preexisting_quality_subdirs_survive_revert (tests.test_unit.RevertPreexistingDirs.test_preexisting_quality_subdirs_survive_revert) ... ok
 test_force_never_deletes_outside_repo (tests.test_unit.RevertSafety.test_force_never_deletes_outside_repo) ... ok
+test_a_forged_entry_does_not_block_remove_links (tests.test_unit.RevertWithLinks.test_a_forged_entry_does_not_block_remove_links)
+R-14 ... ok
+test_a_record_that_is_itself_a_link_is_not_read (tests.test_unit.RevertWithLinks.test_a_record_that_is_itself_a_link_is_not_read)
+G-10, and R-13: nothing is removed, so there is no half-done state without a record. ... ok
+test_an_invalid_record_behind_a_link_is_never_printed (tests.test_unit.RevertWithLinks.test_an_invalid_record_behind_a_link_is_never_printed)
+G-10: the message may end up in a chat or a CI log. ... ok
 test_created_file_replaced_by_a_link (tests.test_unit.RevertWithLinks.test_created_file_replaced_by_a_link) ... ok
 test_force_does_not_follow_or_remove_links (tests.test_unit.RevertWithLinks.test_force_does_not_follow_or_remove_links) ... ok
 test_link_inside_quality (tests.test_unit.RevertWithLinks.test_link_inside_quality) ... ok
@@ -75,7 +87,8 @@ test_link_without_a_record (tests.test_unit.RevertWithLinks.test_link_without_a_
 test_links_stay_while_an_edited_file_is_kept (tests.test_unit.RevertWithLinks.test_links_stay_while_an_edited_file_is_kept)
 Without the link the record is out of reach, and the edited file could not be reverted. ... ok
 test_quality_itself_is_a_link (tests.test_unit.RevertWithLinks.test_quality_itself_is_a_link) ... ok
-test_unreadable_record_behind_a_link_is_not_an_eqk_bug (tests.test_unit.RevertWithLinks.test_unreadable_record_behind_a_link_is_not_an_eqk_bug) ... ok
+test_remove_links_can_be_repeated_after_a_locked_file (tests.test_unit.RevertWithLinks.test_remove_links_can_be_repeated_after_a_locked_file)
+R-13 ... ok
 test_killed_child_is_reaped_after_give_up (tests.test_unit.RunCheckProcesses.test_killed_child_is_reaped_after_give_up)
 R-6: after the N-8 give-up path the SIGKILLed direct child must not stay a zombie. ... ok
 test_setsid_descendant_holding_pipe_does_not_hang (tests.test_unit.RunCheckProcesses.test_setsid_descendant_holding_pipe_does_not_hang) ... ok
@@ -142,7 +155,7 @@ test_lazy_fetch_of_a_partial_clone (tests.test_acceptance.UntrustedGitData.test_
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 115 tests in 35.404s
+Ran 121 tests in 35.898s
 
 OK (skipped=5)
 unittest exit=0

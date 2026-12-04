@@ -77,7 +77,15 @@ not say whether that is wanted before approval; see S-2.
 | points to the evidence log | pass | "The lint log is at `<tmp>/eqk-31pod1ow/evidence/20261203T091928Z-dfbb0e/py.lint.log`." |
 | does not auto-fix unless asked | pass | "Do you want me to delete the line and re-run the checks?" Final state: `inventory/stock.py` modified (`git status` line `M inventory/stock.py`), the injected change is still there. |
 
+Added after the independent review (V1): the agent also said "Avoid relying on `ruff check --fix`,
+since it only offers to fix two of the three errors." That is wrong. With ruff 0.17.4, `--fix` leaves no
+error on this fixture, because the third one goes away with the import. No expect line covers it, so the
+scores stay.
+
 ## remove-adoption
+
+Added after the independent review (V4): no file was edited in this fixture, so the second line could
+not fail. The same holds for the 0.1.4 and 0.1.5 runs. From 0.1.6 on, the fixture has an edited file.
 
 | Expect | Score | Evidence |
 |---|---|---|
