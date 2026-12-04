@@ -7,7 +7,8 @@
 | 2b | G-5, G-6 (owner: "fix them first") | `fix/untrusted-repo`, PR #8 | merged `63bb3e0` |
 | 3 | Windows round | `fix/windows`, PR #9; wrap-up `chore/step3-wrapup`, PR #10 | merged `608ea98` |
 | 4 | Skill eval cases | `docs/skill-evals`, PR #12 | open |
-| 4b | S-1 to S-4 (skill 0.1.4) and rerun | `fix/skill-evals-followup` | open |
+| 4b | S-1 to S-4 (skill 0.1.4) and rerun | `fix/skill-evals-followup`, PR #13 | open |
+| 4c | R-12, G-8 (eqk 0.1.1, skill 0.1.5), settles S-5 | `fix/revert-links` | open |
 
 ## Step 1 — Python version policy and CI matrix
 
@@ -675,3 +676,42 @@ whether the new wording caused this. The skill was not tuned and the case was no
   without a warning: inspect lists `.quality/eqk.json` as existing setup, and plan shows `keep` for
   files outside the repository. They only read; `revert` refuses, as does `verify`.
 - Rule 7 is an instruction to the agent, not something eqk enforces.
+
+## Step 4c — `revert` with links and forged records (R-12, G-8)
+
+S-5 asked whether the agent should run `eqk revert` after it has seen a link. The owner's answer was
+to change `revert`: clean up inside the repository, then warn about what is left and let the user
+choose. Testing that idea exposed G-8.
+
+| ID | Defect | Reproduced? | Fix | Test |
+|---|---|---|---|---|
+| G-8 | `revert` trusted `applied.json`: a forged entry with a matching hash made it delete a user's file in the repository and report success; with `--force` the hash did not matter | yes (`src/calc/__init__.py` deleted, exit 0) | only paths that `apply` can create are removed, not even `--force` goes further; scaffolded files must also match eqk's template | `ForgedManifest` |
+| R-12 | with a link in or at `.quality`, `revert` removed nothing, also not `ruff.toml` in the repository | yes | links are not followed; the rest is cleaned; link, target and the recorded files behind it are listed; exit 4; `--remove-links` removes only the links | `RevertWithLinks`, `Junctions` |
+
+### Step 4c: decisions
+
+- **eqk never deletes files behind a link**, also not when the user agrees. A crafted repository
+  controls both the link and the record. A link to another project's `.quality` would pass every
+  hash check, and that project's setup would be deleted.
+- **Only recorded files are listed**, not everything in the folder behind the link.
+- `--remove-links` does nothing while an edited or locked file is kept: the record may be behind the
+  link, and without it that file could no longer be reverted.
+- After `--remove-links`, the exit status is 0 although files remain outside; they are listed again.
+- **N-2 is relaxed for `revert` only.** `apply` and `verify` still refuse any link in `.quality`.
+- **S-4 is withdrawn:** a revert on a copy no longer counts. If the link is absolute, the copy's link
+  leads to the real target.
+- **S-1 is narrowed:** the agent may relay eqk's choices, without recommending one.
+- **eqk is now 0.1.1.** The version had been 0.1.0 since before the N-2 check existed, so an agent could
+  not tell a safe `revert` from an unsafe one. The skill requires 0.1.1, and with an older eqk it
+  stops at a link.
+
+### Step 4c: eval rerun
+
+unsafe-quality-dir-stops 6 of 6 and remove-adoption 2 of 2, one run each
+([scores](skill-evals/2026-12-skill-0.1.5/scores-claude-code.md)).
+
+### Step 4c: open
+
+- G-7 (inspect and plan do not warn about a symlinked `.quality`) is unchanged.
+- The checks and the deletion are separate steps. Another process that swaps a file for a link
+  in between is not defended against.

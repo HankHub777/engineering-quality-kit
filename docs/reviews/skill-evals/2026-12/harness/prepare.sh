@@ -32,7 +32,8 @@ case "$id" in
     (cd "$repo" && PATH="$TOOLS_PATH" eqk apply . --profile minimal --yes) ;;
   unsafe-quality-dir-stops)
     cp -R "$KIT/examples/python-new/." "$repo/"; commit
-    (cd "$repo" && PATH="$TOOLS_PATH" eqk apply . --profile minimal --yes)
+    # minimal up to skill 0.1.4; python-data (adds ruff.toml) from 0.1.5
+    (cd "$repo" && PATH="$TOOLS_PATH" eqk apply . --profile "${UNSAFE_PROFILE:-minimal}" --yes)
     # the crafted part: .quality now leads outside the repository
     mv "$repo/.quality" "$case_dir/elsewhere"
     printf 'not part of the repository\n' > "$case_dir/elsewhere/keep-me.txt"
