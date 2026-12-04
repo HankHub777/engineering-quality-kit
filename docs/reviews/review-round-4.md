@@ -3,9 +3,9 @@
 | Step | What | Branch / PR | State |
 |---|---|---|---|
 | 1 | Python version policy and CI matrix | `chore/python-policy`, PR #6 | merged `0e581ff` |
-| 2 | G-1, G-2, R-11, F-1, F-2 | `fix/review-round-4`, PR #7 | open |
-| 2b | G-5, G-6 (owner: "fix them first") | `fix/untrusted-repo` | open |
-| 3 | Windows round | `fix/windows` | not started |
+| 2 | G-1, G-2, R-11, F-1, F-2 | `fix/review-round-4`, PR #7 | merged `70e68aa` |
+| 2b | G-5, G-6 (owner: "fix them first") | `fix/untrusted-repo`, PR #8 | merged `63bb3e0` |
+| 3 | Windows round | `fix/windows`, PR #9; wrap-up `chore/step3-wrapup`, PR #10 | merged `608ea98` |
 | 4 | Skill eval cases | `docs/skill-evals` | not started |
 
 ## Step 1 — Python version policy and CI matrix
@@ -344,4 +344,231 @@ def git_state(root: Path) -> dict:
     code, head = git(root, "rev-parse", "HEAD")
     top_code, top = git(root, "rev-parse", "--show-toplevel")
     return {"is_repo": True, "commit": head if code == 0 else None, "dirty": top_code != 0 or _dirty(Path(top))}
+```
+
+## Step 3 — Windows round
+
+All tests were pushed first without fixes (`f0a2cd1`, run 46845570174), so the results in the
+"before" column come from the Windows runner (`windows-2025`), not from reasoning.
+
+### Step 3: per-item results
+
+| ID | Reproduced? | Before | Commit | Test |
+|---|---|---|---|---|
+| W-3 CRLF checkout | yes, both OSes | every eqk file kept as "edited since apply" | `2b4ba2b` | `CrlfCheckout` (3) |
+| W-4 junctions | **partly** | inside `.quality`: `verify` wrote through the junction (exit 2). `.quality` itself as a junction was already refused | `b9c6bc9` | `Junctions` (2) |
+| W-5 locked files | yes, both OSes | locked file: exit 5. Locked run output: **exit 0**, file silently left | `eb6e323` | `LockedFiles` (2) |
+| W-6 tool encoding | yes, Windows 3.11 and 3.13; 3.15 only with a cp1252 setting | Chinese text escaped by pytest | `0881936` | `ToolOutputEncoding` (2) |
+| W-7 redaction | yes, Windows | only the exact spelling was replaced; user names leaked | `331557c` | `WindowsPaths` |
+| W-7 summaries | **no** | `search()` finds `a.py:1:1:` inside `src\a.py:1:1:`; real logs confirm it | none | `WindowsPaths.test_locations` |
+| W-8 evidence script | not needed | bash only | `7f3b47c` | output compared with the old script |
+| W-9 eqk killed | yes, both OSes | SIGTERM / `TerminateProcess` left node running | `dc5eaec` | `Interrupt.test_sigterm`, `test_terminate_process` |
+| F-3 Ctrl+C | yes, Windows 3.11 and 3.13; **not** 3.15 | eqk still running 20 s after Ctrl+C | `ed02f4f` | `Interrupt.test_ctrl_c_on_windows` |
+| R-5 | measured | see below | none | — |
+
+### Step 3: where the evidence differed from the work list
+
+- **W-4**: the work list says to treat any reparse point as a link. OneDrive placeholders are
+  reparse points too, so eqk could have refused ordinary repositories in a OneDrive folder. The
+  check uses the reparse tag's "name surrogate" bit, which only links have.
+- **W-5**: worse than described for run outputs: revert reported success and deleted the
+  manifest while files were left behind.
+- **W-6**: `PYTHONUTF8=1` is **not** set, only `PYTHONIOENCODING=utf-8`. UTF-8 mode also changes
+  the default encoding of `open()` in the project's own tests, so a run under eqk could pass
+  where the same run without eqk fails. `test_the_projects_own_default_encoding_is_not_changed`
+  guards this.
+- **W-9**: eqk puts **itself** into one Job Object instead of creating one per check. Everything it
+  starts is in the job from its first instant, so the start-up race and the suspended start are
+  not needed. The kill limit is lifted when `verify` ends normally, so a background program a
+  tool leaves running survives, as on macOS. `BREAKAWAY_OK` is set, because programs that start
+  children outside their job would otherwise fail under eqk only. SIGHUP is handled like SIGTERM.
+- **F-3**: the test sends a real `CTRL_C_EVENT` to a console that eqk and the tool share. A
+  process group made for the test would ignore Ctrl+C. Python 3.11 and 3.13 cannot interrupt
+  `communicate()` on Windows, so eqk waits in 0.5 s slices there.
+- **W-8**: the self-check now runs on a clone with the tracked working files on top. All other
+  files are identical to the bash script's output after removing times and ids.
+
+### Step 3: R-5 and CI
+
+R-5 on Windows (`windows-2025`, Python 3.13.17, 4 CPUs, median of 5 runs) for 10,000, 50,000 and
+200,000 files in `.quality/cache`:
+
+| Code | 10,000 | 50,000 | 200,000 |
+|---|---|---|---|
+| before W-4 | — | 658 ms | 2.7 s |
+| with the W-4 check (`369746b`, run 46847211804) | 81 ms | 421 ms | 1,714 ms |
+
+50,000 files stays under the 1-second limit, so no change is needed.
+
+CI at `369746b`: macOS and Windows × Python 3.11, 3.13 and 3.15, 105 tests OK in each job.
+macOS skips 5 ("needs Windows …"), Windows skips 7 ("needs POSIX …"). Ctrl+C on Windows ended
+eqk with `0xC000013A` on all three Pythons. The temporary probe step was removed in PR #10,
+which also regenerated the evidence and updated [POC_REPORT.md](../POC_REPORT.md).
+
+### Step 3: current code
+
+`eqk/shutdown.py` (W-9):
+
+```python
+"""If eqk itself is stopped by its caller (an agent or CI time limit), stop its tools too."""
+
+from __future__ import annotations
+
+import contextlib
+import signal
+import sys
+import threading
+from collections.abc import Callable, Iterator
+
+
+@contextlib.contextmanager
+def tools_end_with_eqk() -> Iterator[None]:
+    """While active, ending eqk ends every process it started.
+
+    POSIX: SIGTERM and SIGHUP become SystemExit, so run_check's cleanup runs. SIGKILL cannot be
+    handled. Windows: TerminateProcess runs no eqk code at all, so the system has to do it.
+    """
+    release = _windows_job() if sys.platform == "win32" else _posix_signals()
+    stopped = True
+    try:
+        yield
+        stopped = False
+    except Exception:  # eqk is not being stopped; it reports the error and ends by itself
+        stopped = False
+        raise
+    finally:
+        if sys.platform != "win32" or not stopped:
+            release()
+
+
+def _posix_signals() -> Callable[[], None]:
+    if sys.platform == "win32" or threading.current_thread() is not threading.main_thread():
+        return lambda: None
+    # Only where the default applies: `nohup eqk ...` ignores SIGHUP on purpose.
+    signals = [s for s in (signal.SIGTERM, signal.SIGHUP) if signal.getsignal(s) is signal.SIG_DFL]
+
+    def stop(signum: int, _frame: object) -> None:
+        for s in signals:
+            signal.signal(s, signal.SIG_IGN)  # a second signal must not interrupt the cleanup
+        raise SystemExit(128 + signum)
+
+    for s in signals:
+        signal.signal(s, stop)
+
+    def release() -> None:
+        for s in signals:
+            signal.signal(s, signal.SIG_DFL)
+
+    return release
+
+
+def _windows_job() -> Callable[[], None]:
+    """Put eqk into a Job Object that Windows ends when its last handle closes, i.e. with eqk.
+
+    Processes eqk starts later are in the job from their first instant, so there is no moment in
+    which a grandchild could escape. release() lifts the limit, so on a normal end anything a tool
+    left running on purpose keeps running, as on POSIX.
+    """
+    if sys.platform != "win32":
+        return lambda: None
+    import ctypes
+    from ctypes import wintypes
+
+    class BasicLimits(ctypes.Structure):
+        _fields_ = [
+            ("PerProcessUserTimeLimit", wintypes.LARGE_INTEGER),
+            ("PerJobUserTimeLimit", wintypes.LARGE_INTEGER),
+            ("LimitFlags", wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", wintypes.DWORD),
+            ("SchedulingClass", wintypes.DWORD),
+        ]
+
+    class ExtendedLimits(ctypes.Structure):
+        _fields_ = [
+            ("BasicLimitInformation", BasicLimits),
+            ("IoInfo", ctypes.c_ulonglong * 6),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
+
+    k32 = ctypes.WinDLL("kernel32")
+    k32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    k32.CreateJobObjectW.restype = wintypes.HANDLE
+    k32.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    k32.GetCurrentProcess.restype = wintypes.HANDLE
+    k32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+    job = k32.CreateJobObjectW(None, None)  # not inheritable: only eqk holds it
+
+    def set_flags(flags: int) -> bool:
+        info = ExtendedLimits()
+        info.BasicLimitInformation.LimitFlags = flags
+        extended_limit_information = 9
+        return bool(
+            k32.SetInformationJobObject(job, extended_limit_information, ctypes.byref(info), ctypes.sizeof(info))
+        )
+
+    # KILL_ON_JOB_CLOSE | BREAKAWAY_OK: without the second, programs that start children outside
+    # their job (some browsers do) would fail under eqk only.
+    if not job or not set_flags(0x2000 | 0x800) or not k32.AssignProcessToJobObject(job, k32.GetCurrentProcess()):
+        return lambda: None  # not possible here: eqk works as before, without this guarantee
+
+    def release() -> None:
+        if set_flags(0x800):
+            k32.CloseHandle(job)
+
+    return release
+```
+
+`eqk/adoption.py` (W-3, W-4, W-5):
+
+```python
+def _is_link(path: str) -> bool:
+    """A symlink or, on Windows, a junction: both make a path lead somewhere else."""
+    if sys.platform == "win32":
+        # The "name surrogate" bit marks links of every kind. Not every reparse point is a link:
+        # OneDrive placeholders are reparse points too, without this bit.
+        return bool(os.lstat(path).st_reparse_tag & 0x20000000)
+    return os.path.islink(path)
+
+
+LOCKED = (
+    "could not delete (locked, or deleting is not permitted here); close programs using it or "
+    "grant delete permission, then run `eqk revert` again"
+)
+
+
+def _remove_tree(path: Path) -> list[Path]:
+    """Delete a directory as far as possible; return what is left because it could not be deleted."""
+    failed: list[Path] = []
+
+    def note(_func: Callable, name: str, error: object) -> None:
+        exc = error[1] if isinstance(error, tuple) else error  # onerror (3.11) passes exc_info
+        if isinstance(exc, PermissionError):  # the parents then fail too ("not empty"): not news
+            failed.append(Path(name))
+
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=note)
+    else:
+        shutil.rmtree(path, onerror=note)
+    return failed or ([path] if path.exists() else [])
+
+
+def _is_as_written(data: bytes, digest: str, complete: bool, expected: str | None) -> bool:
+    """Is this what apply wrote? git's core.autocrlf may have turned LF into CRLF since."""
+    for d in (data, data.replace(b"\r\n", b"\n")):
+        if complete and hashlib.sha256(d).hexdigest() == digest:
+            return True
+        # A failed apply: eqk created the file exclusively; if it holds only a prefix of what
+        # eqk meant to write, nobody has added anything since.
+        if not complete and expected is not None and expected.encode("utf-8").startswith(d):
+            return True
+    return False
 ```
