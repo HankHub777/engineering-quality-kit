@@ -80,13 +80,16 @@ manifest `.quality/applied.json`.
   never edits, reformats, or deletes existing files, CI, pre-commit, or merge policy.
 - `verify` keeps tool caches in `.quality/cache/` and writes nothing into an
   un-adopted repo (report goes to a temp dir or `--out`).
-- `revert` never follows a link in `.quality`. It cleans up inside the repository, lists the link
-  and the recorded files behind it, and exits 4. `--remove-links` removes the links themselves,
-  never what they point to.
-- `revert` deletes only files that eqk itself can create, never others named in `applied.json`,
-  not even with `--force`.
-- `revert` deletes only files whose hash still matches what apply wrote; edited
-  files are kept and listed.
+- `revert` deletes a file only if eqk can create it, its content is eqk's own and its hash still
+  matches what apply wrote. Other files are kept and listed, also when `applied.json` names them.
+  `--force` skips the content and hash checks for the files eqk can create (such as `ruff.toml`), so
+  check a kept file before you use it.
+- In `.quality/evidence/` and `.quality/reports/`, `revert` deletes only files named like eqk's own
+  outputs. `.quality/cache/` belongs to the tools and is deleted as a whole.
+- `revert` never deletes through a link in `.quality`. It cleans up inside the repository, lists the
+  link and the recorded files behind it, and exits 4. If `.quality` itself is a link, it reads
+  `applied.json` behind it to make that list; it does not read an `applied.json` that is a link.
+  `--remove-links` removes the links themselves, never what they point to.
 - Reports contain a hashed project id, never paths; tool output is redacted for
   local paths and common credential shapes before it is written.
 

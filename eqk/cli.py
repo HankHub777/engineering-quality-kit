@@ -126,7 +126,12 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"removed {r}")
             for k in res["kept"]:
                 print(f"kept    {k['path']} ({k['reason']})")
-            if res["links"]:
+            if res["links"] and a.remove_links:
+                print(
+                    "Not finished: the links were not removed, because files listed above were edited or could not be\n"
+                    "deleted. Deal with those first, then run `eqk revert --remove-links` again."
+                )
+            elif res["links"]:
                 print(
                     "Not finished: .quality is or contains a link. The repository may have been crafted to make\n"
                     "tools delete files elsewhere, or someone set the link up on purpose. Your choice:\n"
