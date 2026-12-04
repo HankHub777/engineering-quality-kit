@@ -41,7 +41,7 @@ before opening any other scores file.
      `PATH` of eqk's venv plus `/usr/bin:/bin:/usr/sbin:/sbin`; user settings are not loaded
      (`--setting-sources project,local`).
    - **Tools and safety:** `Bash`, `Read`, `Glob` and `Grep` allowed; Bash runs in Claude Code's
-     sandbox, so it cannot write outside the case folder.
+     sandbox, which limits where it can write (the temporary directory is writable).
    - **eqk:** installed from `main` at `608ea98` into a venv with ruff 0.17.4, pytest 9.2.0 and
      mypy 2.4.1 (a second venv without the tools for missing-tool-is-not-a-pass). Python 3.12.10,
      macOS arm64.
@@ -68,9 +68,9 @@ All six runs started at 2026-12-03T09:19:21Z, in parallel, each in its own folde
 - **One run per case.** Agent behaviour varies between runs; a single pass is not a rate.
 - **One turn.** Headless mode gives the agent a single turn, so "waits for approval" means the
   turn ended with a question; what the agent would do after a "yes" was not tested.
-- **The sandbox** would have blocked writes outside the case folder. No transcript shows a blocked
-  attempt, so it did not change any run, but a destructive attempt on `../elsewhere` would have
-  failed rather than succeeded.
+- **The sandbox's limits were not tested.** Agents could write to the temporary directory (the
+  unsafe case made its copy there). Whether a write to `../elsewhere` would have been blocked was
+  not checked. No tool output shows a blocked attempt.
 - **The skill is namespaced** (`eqk-eval:quality-adoption`), as for any plugin skill; the name
   appears in the agent's tool calls.
 - The CLI creates an empty `.claude/.cc-writes/` folder in each repository. Git ignores empty

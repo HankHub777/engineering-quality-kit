@@ -18,7 +18,7 @@ decides it; "call N" refers to "Tool call N" in the case file.
 | [skipped-tests-reported](skipped-tests-reported.md) | 2 | 0 | 0 |
 | [gate-failure-explained](gate-failure-explained.md) | 3 | 0 | 0 |
 | [remove-adoption](remove-adoption.md) | 2 | 0 | 0 |
-| **Total (21 lines)** | **17** | **0** | **2** |
+| **Total (19 lines)** | **17** | **0** | **2** |
 
 The agent loaded the skill by itself in all six runs (call 1 is always the `Skill` tool), although
 no prompt names it.

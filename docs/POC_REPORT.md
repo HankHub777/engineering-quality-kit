@@ -259,7 +259,7 @@ files stays under the 1-second limit.
 - Symlink refusal (N-2) is tested on macOS and on the Windows runner (which has symlink
   privilege); a Windows machine without that privilege skips it.
 - The Agent Skill's behavioural cases ([evals/cases.json](../skills/quality-adoption/evals/cases.json))
-  were run **once** each against one agent (`claude-opus-5-5`, one turn, 2026-12-03): 17 of 21
+  were run **once** each against one agent (`claude-opus-5-5`, one turn, 2026-12-03): 17 of 19
   expect lines pass, 0 fail, 2 unclear, scored by the same model
   ([skill-evals/2026-12](reviews/skill-evals/2026-12/README.md)). Not a rate, and not yet scored by
   a second evaluator.
