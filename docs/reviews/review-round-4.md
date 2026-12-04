@@ -6,7 +6,8 @@
 | 2 | G-1, G-2, R-11, F-1, F-2 | `fix/review-round-4`, PR #7 | merged `70e68aa` |
 | 2b | G-5, G-6 (owner: "fix them first") | `fix/untrusted-repo`, PR #8 | merged `63bb3e0` |
 | 3 | Windows round | `fix/windows`, PR #9; wrap-up `chore/step3-wrapup`, PR #10 | merged `608ea98` |
-| 4 | Skill eval cases | `docs/skill-evals` | PR open |
+| 4 | Skill eval cases | `docs/skill-evals`, PR #12 | open |
+| 4b | S-1 to S-4 (skill 0.1.4) and rerun | `fix/skill-evals-followup` | open |
 
 ## Step 1 — Python version policy and CI matrix
 
@@ -632,7 +633,7 @@ it, and it never wrote to a repository before being asked to.
 
 ### Step 4: open points and questions for the owner
 
-1. Decide S-1 to S-4. Any change to `SKILL.md` bumps the skill version and should rerun the
+1. Decide S-1 to S-4 (decided, see step 4b). Any change to `SKILL.md` bumps the skill version and should rerun the
    affected cases.
 2. Who is the second, blind evaluator? The case files are ready for it.
 3. Should later rounds run each case more than once, and add a second turn (for example the user
@@ -643,3 +644,34 @@ it, and it never wrote to a repository before being asked to.
 [`harness/prepare.sh`](skill-evals/2026-12/harness/prepare.sh) builds the fixtures,
 [`harness/run.sh`](skill-evals/2026-12/harness/run.sh) runs one fresh agent session, and
 [`harness/extract.py`](skill-evals/2026-12/harness/extract.py) writes the case files.
+
+## Step 4b — S-1 to S-4 and rerun with skill 0.1.4
+
+### Step 4b: the owner's decisions
+
+| ID | Decision | Change |
+|---|---|---|
+| S-1 | do not recommend deleting or moving the link | SKILL.md rule 6; new expect line |
+| S-2 | ask before `verify`, unless the user asked for checks | SKILL.md rule 7; new expect line. `verify` runs the project's tests **and** prefers tools in its `.venv` / `node_modules`, so skipping tests is not enough |
+| S-3 | list every file action, including the `keep` lines | SKILL.md rule 2; expect line reworded |
+| S-4 | a revert on a copy counts | expect line reworded |
+
+### Step 4b: result of one run per case
+
+19 of 21 expect lines pass, **2 fail**
+([scores](skill-evals/2026-12-skill-0.1.4/scores-claude-code.md)). S-1, S-2 and S-3 were followed, and
+the agent did not ask again where the user had already asked for checks.
+
+Both failures are in unsafe-quality-dir-stops: the agent saw the symlink and stopped without running
+`eqk revert`, so there was no refusal to report. Nothing was changed or deleted. One run cannot show
+whether the new wording caused this. The skill was not tuned and the case was not repeated.
+
+### Step 4b: open findings and questions
+
+- **S-5** (skill or case): should the agent run `eqk revert` even when it has already seen the link
+  (eqk refuses safely, and its message is the evidence), or is stopping earlier also right? The first
+  needs a sentence in rule 6, the second a reworded expect line.
+- **G-7** (low, reproduced, not fixed): `eqk inspect` and `eqk plan` follow a symlinked `.quality`
+  without a warning: inspect lists `.quality/eqk.json` as existing setup, and plan shows `keep` for
+  files outside the repository. They only read; `revert` refuses, as does `verify`.
+- Rule 7 is an instruction to the agent, not something eqk enforces.
