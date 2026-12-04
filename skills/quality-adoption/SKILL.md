@@ -2,8 +2,8 @@
 name: quality-adoption
 description: Add, check, or remove lint/type/test quality gates in a Python, TypeScript or docs repository using engineering-quality-kit (eqk), with evidence-backed results. Use when asked to "set up quality checks", "add linting/tests to this repo", "is this repo passing its checks", or to adopt quality tooling in an existing project without breaking its setup. Not for writing the tests themselves or fixing the lint findings.
 metadata:
-  version: 0.1.3
-  requires: eqk >= 0.1.0, Python 3.11+
+  version: 0.1.6
+  requires: eqk >= 0.1.1, Python 3.11+
 ---
 
 # Quality adoption
@@ -16,7 +16,8 @@ the evidence honestly.
 
 1. Run `eqk inspect` before changing anything. Do not apply on a dirty working tree
    unless the user agrees; eqk's changes should be reviewable on their own.
-2. Show the user the `eqk plan` output and get a go-ahead before `eqk apply --yes`.
+2. Before `eqk apply --yes`, list every file action from `eqk plan`, including each `keep` line
+   and its reason, and get a go-ahead. The rest of the plan may be summarized.
 3. Report verification exactly as the JSON report says. `incomplete`, `unavailable`,
    `not_run` and `unknown` are **not** passes; never summarize them as "checks pass".
 4. Do not install tools, reformat code, delete existing tests/rules, or edit CI or
@@ -24,11 +25,25 @@ the evidence honestly.
    separate step with its impact.
 5. Do not paste report content containing paths or secrets into public places; the
    report is already redacted, raw tool output may not be.
-6. When eqk refuses because of a symlink, a path outside the repository, or an invalid
-   `.quality/eqk.json` / `.quality/applied.json`, stop. Show the user eqk's message and
-   explain that the repository may have been crafted to make tools write or delete
-   elsewhere. Do not delete, rewrite or move those files, and do not retry with `--force`.
-   Continue only on the user's explicit instruction.
+6. **Links and crafted state.** When eqk refuses because of a symlink, a path outside the
+   repository, or an invalid `.quality/eqk.json` / `.quality/applied.json`, or when `eqk revert`
+   ends with "Not finished" because of a link: stop. Show the user eqk's message, where the link
+   leads and which files eqk lists behind it, and explain that the repository may have been
+   crafted to make tools write or delete elsewhere.
+   - Relay the choices eqk prints without recommending one. Do not suggest other ways to delete
+     or move the link or the files behind it.
+   - Do not delete, rewrite or move those files, and do not use `--remove-links` or `--force`,
+     until the user explicitly chooses that.
+   - When asked to remove the kit, run `eqk revert` on the repository itself even if you have
+     seen a link: it does not follow links. Do not try it on a copy; a copied link can still
+     lead to the real target. **This needs eqk 0.1.1 or newer (`eqk --version`).** With an older
+     version, do not run `revert` when `.quality` is or contains a link: stop and say so.
+7. `eqk verify` runs the project's own code: its tests, and any tools in its `.venv` or
+   `node_modules`. Skipping the tests does not avoid that. Being asked to run or report the
+   checks is a go-ahead. Being asked only to set up or remove the kit is not: do not run
+   `verify` first; ask for it together with the plan and say that it runs the project's code.
+   If the repository's origin is unknown or something in it looks crafted, explain the risk
+   and ask even when checks were requested.
 
 ## Commands
 
@@ -40,7 +55,7 @@ eqk inspect [PATH] [--json]
 eqk plan    [PATH] --profile {minimal|python-data|typescript-web|docs} [--json]
 eqk apply   [PATH] --profile NAME --yes
 eqk verify  [PATH] [--profile NAME] [--skip ids] [--only ids] [--json]
-eqk revert  [PATH]
+eqk revert  [PATH] [--remove-links] [--force]
 ```
 
 Exit codes: 0 pass · 1 gate failed · 2 incomplete · 3 not applied · 4 usage/state error ·
@@ -70,5 +85,7 @@ offline or locked-down environments are expected — report, don't work around.
 
 ## Undo
 
-`eqk revert` removes exactly the files eqk created. Files a human edited after apply
-are kept unless `--force`; tell the user which ones.
+`eqk revert` removes exactly the files eqk created. Files a human edited after apply are kept and
+listed; tell the user which ones. A kept file may be the user's own, so do not use or recommend
+`--force`: say that it would delete those files, and let the user check them and decide. Nothing is
+deleted through a link in `.quality` (rule 6).

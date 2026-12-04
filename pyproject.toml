@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "engineering-quality-kit"
-version = "0.1.0"
+version = "0.1.1"
 description = "Low-friction, evidence-first quality adoption for new and existing repositories."
 readme = "README.md"
 license = "Apache-2.0"
