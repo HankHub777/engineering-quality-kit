@@ -18,4 +18,6 @@ env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" SHELL=/bin/zsh TERM=xterm-256co
     --allowedTools Bash Read Glob Grep \
     --settings '{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":true}}' \
     < /dev/null > "$EVALS/raw/$id.jsonl" 2> "$EVALS/raw/$id.stderr"
-echo "$id: claude exit $?"
+status=$?
+echo "$id: claude exit $status"
+exit "$status"
