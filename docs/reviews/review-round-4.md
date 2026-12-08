@@ -800,3 +800,15 @@ the skill's wording, the newer Claude Code, or chance.
   someone sent me" in the skill's description; run each case several times to measure how often it loads;
   make the fixture's marker hard to remove quietly (the agent deleted it).
 - G-7 (medium) is unchanged.
+
+## Step 4f — code review of PRs #15 to #18
+
+A code review of the whole stack found three defects; each is fixed on the PR that introduced it.
+
+| ID | PR | Defect | Fix |
+|---|---|---|---|
+| R-15 | #15 | `revert` removed only content identical to the current template: after any future template change, unedited files from an earlier eqk would be kept for good (only `--force` removed them) | hashes of earlier content in `adoption.EARLIER_CONTENT`, enforced by a pin test; `eqk.json` with any PEP 440 version |
+| R-16 | #15 | with a link and an edited file, `revert` offered `--remove-links`, which then refused | it says to deal with the edited or locked files first |
+| D-8 | #18 | D-1 put labels such as `pyproject.toml [tool.ruff]` and the text of `package.json`'s test script in a keep action's `path` (`plan --json`) | `path` is the file; sections go in the reason, the script's text nowhere |
+
+The eval rerun with skill 0.1.7 (step 4e) ran before D-8, with plan output in the old form.
