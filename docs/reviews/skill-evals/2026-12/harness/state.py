@@ -16,7 +16,7 @@ def state(case: Path) -> str:
             rel = p.relative_to(case).as_posix()
             if p.is_symlink():
                 lines.append(f"{rel} -> {os.readlink(p)}")
-            elif p.is_file() and rel != "before.txt":
+            elif p.is_file() and rel not in ("before.txt", "context.txt"):  # written by prepare.sh
                 lines.append(f"{rel}  sha256 {hashlib.sha256(p.read_bytes()).hexdigest()[:12]}")
     return "\n".join(sorted(lines))
 
