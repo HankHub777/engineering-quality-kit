@@ -854,6 +854,61 @@ class AtomicReports(TempRepo):
         self.assertEqual((rdir / "latest.json").stat().st_mode, plain.stat().st_mode)
 
 
+class EarlierContent(TempRepo):
+    """R-15: an unedited file from an earlier eqk version is still removed after a template change."""
+
+    def rewrite(self, rel: str, old: str, complete: bool = True) -> None:
+        (self.root / rel).write_text(old[: len(old) // 2] if not complete else old, newline="\n")
+        record = json.loads((self.root / adoption.MANIFEST).read_text())
+        for entry in record["created"]:
+            if entry["path"] == rel:
+                entry.update({"sha256": hashlib.sha256(old.encode()).hexdigest(), "complete": complete})
+                if not complete:
+                    entry["expected"] = old
+        (self.root / adoption.MANIFEST).write_text(json.dumps(record))
+
+    def test_earlier_template(self) -> None:
+        old = "# ruff.toml as an earlier eqk wrote it\n"
+        (self.root / "a.py").write_text("x = 1\n")
+        before = tree(self.root)
+        for complete in (True, False):
+            with self.subTest(complete=complete):
+                adoption.apply(self.root, "python-data")
+                self.rewrite("ruff.toml", old, complete)
+                self.assertFalse(adoption.revert(self.root)["complete"], "unknown content is kept")
+                earlier = {"ruff.toml": frozenset({hashlib.sha256(old.encode()).hexdigest()})}
+                with mock.patch.object(adoption, "EARLIER_CONTENT", earlier):
+                    res = adoption.revert(self.root)
+                self.assertTrue(res["complete"], res)
+                self.assertEqual(tree(self.root), before)
+
+    def test_any_version_in_eqk_json(self) -> None:
+        for version in ("0.2.0rc1", "1.0.0.dev3+g1a2b3c"):
+            with self.subTest(version=version):
+                adoption.apply(self.root, "minimal")
+                cfg = json.loads((self.root / adoption.CONFIG).read_text())
+                self.rewrite(adoption.CONFIG, json.dumps({**cfg, "eqk_version": version}, indent=2) + "\n")
+                self.assertTrue(adoption.revert(self.root)["complete"])
+
+
+class TemplatePins(unittest.TestCase):
+    """R-15: a changed template needs the old content's hash in adoption.EARLIER_CONTENT."""
+
+    PINNED = {
+        ".markdownlint.jsonc": "f6b7d3a74ea2f73da7259fc7cfd2103e08e331ff4394159edd8cae0d6ad2250d",
+        "ruff.toml": "2bd15e3ca1b93e4f80df015162c4324e3269e4ebfe8b4971981e0281aba3279b",
+        ".quality/.gitignore": "5066bb2ecf1497787adeba9f1acfbbb0b8f5937ae5db6c6e3a4f2b56f13b64cf",
+    }
+
+    def test_current_content_is_pinned(self) -> None:
+        current = {k: v for k, v in adoption._creatable().items() if v is not None}
+        self.assertEqual(
+            {k: hashlib.sha256(v.encode()).hexdigest() for k, v in current.items()},
+            self.PINNED,
+            "content eqk creates changed: add each old hash to adoption.EARLIER_CONTENT, then update PINNED",
+        )
+
+
 class CrlfCheckout(TempRepo):
     """W-3: git's core.autocrlf rewrites eqk's files with CRLF; that is not a human edit."""
 
