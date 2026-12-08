@@ -282,5 +282,9 @@ Found while deciding S-5 (round 4, step 4) and in two independent reviews.
   ([results](reviews/skill-evals/2026-12-skill-0.1.6/README.md)).
   Not a rate. Two more evaluators
   scored all 65 lines blind; all three agree on 62
-  ([agreement](reviews/skill-evals/2026-12-blind/README.md)).
+  ([agreement](reviews/skill-evals/2026-12-blind/README.md)); after
+  [adjudication](reviews/skill-evals/2026-12-blind/adjudication.md): 58 pass, 4 fail, 3 n/a.
+  With skill 0.1.7, three cases: 11 of 14 pass; in the untrusted-repo case the agent did not load the
+  skill and ran the repository's tests without asking
+  ([results](reviews/skill-evals/2026-12-skill-0.1.7/README.md)).
 - Redaction is pattern-based; it is a safety net, not a guarantee.

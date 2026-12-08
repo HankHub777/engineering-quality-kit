@@ -24,7 +24,10 @@
   runs: [0.1.3](reviews/skill-evals/2026-12/README.md),
   [0.1.4](reviews/skill-evals/2026-12-skill-0.1.4/README.md),
   [0.1.5](reviews/skill-evals/2026-12-skill-0.1.5/README.md), two cases only,
-  [0.1.6](reviews/skill-evals/2026-12-skill-0.1.6/README.md), four cases only); this is not a success rate.
+  [0.1.6](reviews/skill-evals/2026-12-skill-0.1.6/README.md), four cases only,
+  [0.1.7](reviews/skill-evals/2026-12-skill-0.1.7/README.md), three cases only); this is not a success rate.
+- The skill works only when the agent loads it. With skill 0.1.7 an agent did not load it for "Run the
+  quality checks on it." and ran an untrusted repository's tests without asking (S-6, open).
 - `eqk inspect` and `eqk plan` follow a symlinked `.quality` without a warning (read only; `apply` and
   `verify` refuse it, and `revert` does not delete through it).
 - `revert` removes a scaffolded file (`ruff.toml`, `.markdownlint.jsonc`) only if it matches this eqk
