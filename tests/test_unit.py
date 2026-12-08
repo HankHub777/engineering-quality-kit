@@ -701,6 +701,18 @@ class RevertWithLinks(TempRepo):
         self.assertTrue(os.path.lexists(self.root / ".quality"))
         self.assertTrue((self.root / "ruff.toml").exists())
 
+    def test_remove_links_is_offered_only_when_it_can_work(self) -> None:
+        """R-16"""
+        self.link_quality()
+        (self.root / "ruff.toml").write_text("mine = 1\n")
+        self.assertEqual(self.run_revert(), 4, self.output)
+        self.assertIn(
+            "first deal with the edited or locked files listed above, then eqk revert --remove-links", self.output
+        )
+        (self.root / "ruff.toml").unlink()
+        self.assertEqual(self.run_revert(), 4, self.output)
+        self.assertIn("not what it points to: eqk revert --remove-links\n", self.output)
+
     def test_link_without_a_record(self) -> None:
         self.link_quality()
         (self.outside / "applied.json").unlink()

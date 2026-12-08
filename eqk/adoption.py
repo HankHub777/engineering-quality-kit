@@ -494,7 +494,8 @@ def revert(root: Path, force: bool = False, remove_links: bool = False) -> dict:
     linked = [
         {"path": p.relative_to(root).as_posix(), "reason": f"link to {os.readlink(p)}; not followed"} for p in links
     ]
-    result = {"removed": removed, "links": len(links), "complete": False}
+    # blocked: edited or locked files, which --remove-links waits for (R-16)
+    result = {"removed": removed, "links": len(links), "blocked": bool(kept), "complete": False}
     if kept or refused or root / QUALITY_DIR in links:
         return {**result, "kept": kept + refused + linked + beyond}
     # Generated run outputs are gitignored by eqk itself; remove them with the rest.
