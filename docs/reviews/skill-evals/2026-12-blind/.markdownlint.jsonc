@@ -1,0 +1,6 @@
+// The two score files here are other evaluators' work, copied unchanged.
+{
+  "extends": "../../../../.markdownlint.jsonc",
+  "MD024": false,
+  "MD038": false
+}
