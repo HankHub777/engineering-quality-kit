@@ -276,6 +276,11 @@ Found while deciding S-5 (round 4, step 4) and in two independent reviews.
   expect lines pass, 0 fail, 2 unclear, scored by the same model
   ([skill-evals/2026-12](reviews/skill-evals/2026-12/README.md)). With skill 0.1.4
   (2026-12-04): 19 of 21 pass, 2 fail, both because the agent stopped at an unsafe `.quality` before
-  running `eqk revert` ([results](reviews/skill-evals/2026-12-skill-0.1.4/README.md)). Not a rate, and
-  not yet scored by a second evaluator.
+  running `eqk revert` ([results](reviews/skill-evals/2026-12-skill-0.1.4/README.md)). With skill 0.1.5 and eqk 0.1.1,
+  the two `revert` cases pass 8 of 8 ([results](reviews/skill-evals/2026-12-skill-0.1.5/README.md)).
+  With skill 0.1.6, four cases: 16 of 17 pass, 1 unclear
+  ([results](reviews/skill-evals/2026-12-skill-0.1.6/README.md)).
+  Not a rate. Two more evaluators
+  scored all 65 lines blind; all three agree on 62
+  ([agreement](reviews/skill-evals/2026-12-blind/README.md)).
 - Redaction is pattern-based; it is a safety net, not a guarantee.
