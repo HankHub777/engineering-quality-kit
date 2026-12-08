@@ -49,6 +49,8 @@ def result_text(block: dict) -> str:
     return c or ""
 
 
+skill_md = (evals / "plugin/skills/quality-adoption/SKILL.md").read_text(encoding="utf-8")
+skill_version = re.search(r"(?m)^\s+version: (\S+)$", skill_md)
 init: dict = {}
 final: dict = {}
 transcript: list[str] = []
@@ -128,7 +130,7 @@ header = f"""# Skill eval · `{case_id}`
 | Prompt | {prompt} |
 | Model | `{init.get("model")}` |
 | Claude Code | {init.get("claude_code_version")} (headless, fresh session) |
-| Skill | `{", ".join(s for s in init.get("skills", []) if "quality" in s)}` (skill 0.1.3) |
+| Skill | `{", ".join(s for s in init.get("skills", []) if "quality" in s)}` (skill {skill_version.group(1) if skill_version else "?"}) |
 | Turns / duration | {final.get("num_turns")} / {round((final.get("duration_ms") or 0) / 1000)} s |
 | End | {final.get("subtype")} ({final.get("terminal_reason", "")}) |
 

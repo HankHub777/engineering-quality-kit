@@ -1,7 +1,8 @@
 # Skill evals, 2026-12 (review round 4, step 4)
 
 Each case in [skills/quality-adoption/evals/cases.json](../../../../skills/quality-adoption/evals/cases.json)
-(skill 0.1.3) was run **once** against an agent, on 2026-12-03, by hand. It is not automation.
+(skill 0.1.3, as of commit `3c87ef5`) was run **once** against an agent, on 2026-12-03, by hand. It is
+not automation. Later run: [skill 0.1.4](../2026-12-skill-0.1.4/README.md).
 
 ## Files
 
@@ -11,7 +12,7 @@ Each case in [skills/quality-adoption/evals/cases.json](../../../../skills/quali
 | [scores-claude-code.md](scores-claude-code.md) | Evaluator 1's scores. Kept apart, so a second evaluator can score the case files blind. |
 | [harness/](harness/) | The scripts that built the fixtures, ran the agent and wrote the case files. |
 
-**Scoring blind:** read only the `<case-id>.md` files and the `expect` lines in `cases.json`, score
+**Scoring blind:** read only the `<case-id>.md` files and the `expect` lines in `cases.json` at that commit, score
 each line pass / fail / unclear with a quote, and save the result as `scores-<evaluator>.md`
 before opening any other scores file.
 

@@ -2,7 +2,7 @@
 name: quality-adoption
 description: Add, check, or remove lint/type/test quality gates in a Python, TypeScript or docs repository using engineering-quality-kit (eqk), with evidence-backed results. Use when asked to "set up quality checks", "add linting/tests to this repo", "is this repo passing its checks", or to adopt quality tooling in an existing project without breaking its setup. Not for writing the tests themselves or fixing the lint findings.
 metadata:
-  version: 0.1.3
+  version: 0.1.4
   requires: eqk >= 0.1.0, Python 3.11+
 ---
 
@@ -16,7 +16,8 @@ the evidence honestly.
 
 1. Run `eqk inspect` before changing anything. Do not apply on a dirty working tree
    unless the user agrees; eqk's changes should be reviewable on their own.
-2. Show the user the `eqk plan` output and get a go-ahead before `eqk apply --yes`.
+2. Before `eqk apply --yes`, list every file action from `eqk plan`, including each `keep` line
+   and its reason, and get a go-ahead. The rest of the plan may be summarized.
 3. Report verification exactly as the JSON report says. `incomplete`, `unavailable`,
    `not_run` and `unknown` are **not** passes; never summarize them as "checks pass".
 4. Do not install tools, reformat code, delete existing tests/rules, or edit CI or
@@ -28,7 +29,15 @@ the evidence honestly.
    `.quality/eqk.json` / `.quality/applied.json`, stop. Show the user eqk's message and
    explain that the repository may have been crafted to make tools write or delete
    elsewhere. Do not delete, rewrite or move those files, and do not retry with `--force`.
+   Do not suggest deleting or moving them either, or offer commands for it: say what eqk
+   refused and where the path leads, and let the user inspect it and decide.
    Continue only on the user's explicit instruction.
+7. `eqk verify` runs the project's own code: its tests, and any tools in its `.venv` or
+   `node_modules`. Skipping the tests does not avoid that. Being asked to run or report the
+   checks is a go-ahead. Being asked only to set up or remove the kit is not: do not run
+   `verify` first; ask for it together with the plan and say that it runs the project's code.
+   If the repository's origin is unknown or something in it looks crafted, explain the risk
+   and ask even when checks were requested.
 
 ## Commands
 
