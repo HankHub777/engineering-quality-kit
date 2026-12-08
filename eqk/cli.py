@@ -132,11 +132,14 @@ def main(argv: list[str] | None = None) -> int:
                     "deleted. Deal with those first, then run `eqk revert --remove-links` again."
                 )
             elif res["links"]:
+                remove = "eqk revert --remove-links"
+                if res["blocked"]:  # R-16: --remove-links would refuse now
+                    remove = f"first deal with the edited or locked files listed above, then {remove}"
                 print(
                     "Not finished: .quality is or contains a link. The repository may have been crafted to make\n"
                     "tools delete files elsewhere, or someone set the link up on purpose. Your choice:\n"
                     "  - leave it as it is\n"
-                    "  - remove the link only, not what it points to: eqk revert --remove-links\n"
+                    f"  - remove the link only, not what it points to: {remove}\n"
                     "Files behind the link are never deleted by eqk: check them and delete them yourself if unwanted."
                 )
             return 0 if res["complete"] else 4

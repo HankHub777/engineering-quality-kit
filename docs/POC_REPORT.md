@@ -6,7 +6,7 @@ tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 
 Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 
-**Result: 121 tests, 116 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
+**Result: 125 tests, 120 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
 5 skips are the "needs Windows …" tests; they run on the Windows CI jobs.
 
 ## Acceptance criteria
@@ -252,6 +252,8 @@ Found while deciding S-5 (round 4, step 4) and in two independent reviews.
 | R-12 | A link in or at `.quality` made `revert` remove nothing at all | yes | clean up inside the repository, list the link and the files behind it, exit 4; `--remove-links` removes only the links | `RevertWithLinks` |
 | R-13 | `--remove-links` could remove a linked record and then fail, leaving nothing to retry with | yes | a linked `applied.json` is not read, so nothing is removed | `RevertWithLinks` |
 | R-14 | One forged entry blocked `--remove-links` for good | yes | only edited or locked files block it | `RevertWithLinks` |
+| R-15 | Content checks made unedited files from an earlier eqk version unremovable once a template changed (found by code review; no template has changed yet) | yes, by test | hashes of earlier content in `adoption.EARLIER_CONTENT`; a pin test fails when content changes without one; any PEP 440 version in `eqk.json` | `EarlierContent`, `TemplatePins` |
+| R-16 | With a link and an edited file, `revert` offered `--remove-links`, which then refused | yes | it says to deal with the edited or locked files first | `RevertWithLinks` |
 
 ## Not verified (honest gaps)
 
