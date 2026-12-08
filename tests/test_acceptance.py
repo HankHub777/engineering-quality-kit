@@ -160,6 +160,12 @@ class AC2ExistingPythonProject(AcceptanceBase):
         self.assertIn("ruff.toml", kept, "must not add ruff.toml when pyproject has [tool.ruff]")
         self.assertIn(".github/workflows/ci.yml", kept)
         self.assertIn(".pre-commit-config.yaml", kept)
+        # D-1: every existing config eqk detected is named, so the user hears that it stays as it is
+        for path in ("mypy.ini", "pyproject.toml [tool.ruff]", "pyproject.toml [tool.pytest.ini_options]"):
+            self.assertIn(path, kept)
+        for profile in ("minimal", "python-data"):
+            text = eqk(self.root, "plan", "--profile", profile).stdout
+            self.assertIn("[keep  ] mypy.ini", text, profile)
 
         self.assertEqual(eqk(self.root, "apply", "--profile", "python-data", "--yes").returncode, 0)
         after = snapshot(self.root)

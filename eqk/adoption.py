@@ -28,6 +28,20 @@ CONFIG = f"{QUALITY_DIR}/eqk.json"
 
 ALREADY_APPLIED = "eqk is already applied here (.quality/applied.json exists); run `eqk revert` first to change profile"
 
+# Detected configs that plan names as kept (tests and eqk's own file are not configs).
+_EXISTING_CONFIGS = (
+    ("ruff_config", "ruff config"),
+    ("mypy_config", "mypy config"),
+    ("pytest_config", "pytest config"),
+    ("tsconfig", "TypeScript config"),
+    ("eslint_config", "ESLint config"),
+    ("npm_test_script", "npm test script"),
+    ("markdownlint_config", "markdownlint config"),
+    ("vale_config", "Vale config"),
+    ("ci", "CI config"),
+    ("pre_commit", "pre-commit config"),
+)
+
 RUN_OUTPUT_DIRS = ("evidence", "reports", "cache")
 
 # What verify writes in evidence/ and reports/ (cache/ belongs to the tools: any name is possible).
@@ -137,11 +151,13 @@ def build_plan(root: Path, profile_id: str) -> dict:
         else:
             actions.append({"op": "create", "path": rel, "reason": reason, "content": content})
 
-    for key in ("ci", "pre_commit"):
+    # Every existing config eqk detected, so the user hears that each one stays as it is.
+    named = {a["path"] for a in actions}
+    for key, label in _EXISTING_CONFIGS:
         for f in info["configs"].get(key, []):
-            actions.append(
-                {"op": "keep", "path": f, "reason": f"existing {key.replace('_', '-')} config; eqk does not modify it"}
-            )
+            if f not in named:
+                actions.append({"op": "keep", "path": f, "reason": f"existing {label}; eqk does not modify it"})
+                named.add(f)
 
     checks = []
     for c in prof["checks"]:
