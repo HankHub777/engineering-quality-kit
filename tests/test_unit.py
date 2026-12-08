@@ -547,6 +547,23 @@ class QualityDirSymlinks(QualityDirVictim):
         self.assertTrue(ok, why)
 
 
+class PlanKeepPaths(TempRepo):
+    """D-8: a keep action's path is a file; sections go in the reason, script text nowhere."""
+
+    def test_sections_and_scripts(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        (self.root / "pyproject.toml").write_text("[tool.ruff]\n[tool.mypy]\n")
+        (self.root / "setup.cfg").write_text("[tool:pytest]\n")
+        (self.root / "package.json").write_text(json.dumps({"scripts": {"test": "echo MARKER"}}))
+        actions = adoption.build_plan(self.root, "python-data")["actions"]
+        keep = {a["path"]: a["reason"] for a in actions if a["op"] == "keep"}
+        self.assertEqual(len([a for a in actions if a["path"] == "pyproject.toml"]), 1)
+        self.assertIn("ruff config ([tool.ruff]), mypy config ([tool.mypy])", keep["pyproject.toml"])
+        self.assertIn("[tool:pytest]", keep["setup.cfg"])
+        self.assertIn("npm test script (scripts.test)", keep["package.json"])
+        self.assertNotIn("MARKER", json.dumps(actions))
+
+
 class ForgedManifest(TempRepo):
     """G-8: applied.json may come from a crafted repo; it must not make revert delete the user's files."""
 

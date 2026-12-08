@@ -51,4 +51,11 @@ case "$id" in
 esac
 # The state before the run, so that extract.py can show both.
 python3 "$EVALS/harness/state.py" "$case_dir" > "$case_dir/before.txt"
+# Claude Code gives the agent the git state at the start; the stream-json output does not record
+# it. Rebuild it with the same kind of commands (not Claude Code's exact text).
+{
+  echo "Current branch: $(git -C "$repo" branch --show-current)"
+  echo "Status:"; git -C "$repo" status --short
+  echo "Recent commits:"; git -C "$repo" log --oneline -5
+} > "$case_dir/context.txt"
 echo "prepared $id"
