@@ -1,12 +1,12 @@
 # P0 PoC report
 
-Run: 2026-12-03 (after review round 4, step 3: the Windows round; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
+Run: 2026-12-08 (after `revert` with links and forged records, eqk 0.1.1; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
 tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 [poc-evidence/environment.txt](poc-evidence/environment.txt).
 
 Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 
-**Result: 105 tests, 100 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
+**Result: 121 tests, 116 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
 5 skips are the "needs Windows …" tests; they run on the Windows CI jobs.
 
 ## Acceptance criteria
@@ -239,6 +239,19 @@ Windows 3.13 with the same results as on macOS.
 R-5 on Windows with the W-4 check (Windows Server 2025, Python 3.13.17, 4 CPUs, median of 5):
 81 ms, 421 ms and 1,714 ms for 10,000, 50,000 and 200,000 files in `.quality/cache`. 50,000
 files stays under the 1-second limit.
+
+## `revert` with links and forged records (eqk 0.1.1)
+
+Found while deciding S-5 (round 4, step 4) and in two independent reviews.
+
+| ID | Defect | Reproduced? | Fix | Test |
+|---|---|---|---|---|
+| G-8 | A forged `applied.json` made `revert` delete the user's own file in the repository (exit 0) | yes | only files that `apply` can create are removed, also with `--force` | `ForgedManifest` |
+| G-9 | A forged record still made `revert` delete a foreign `.quality/eqk.json` and the user's files in `evidence/` and `reports/` | yes | content and file names must be eqk's own | `ForgedManifest` |
+| G-10 | The message for an invalid record behind a link printed that file's content | yes | a linked `applied.json` is not read; messages never quote the content | `RevertWithLinks` |
+| R-12 | A link in or at `.quality` made `revert` remove nothing at all | yes | clean up inside the repository, list the link and the files behind it, exit 4; `--remove-links` removes only the links | `RevertWithLinks` |
+| R-13 | `--remove-links` could remove a linked record and then fail, leaving nothing to retry with | yes | a linked `applied.json` is not read, so nothing is removed | `RevertWithLinks` |
+| R-14 | One forged entry blocked `--remove-links` for good | yes | only edited or locked files block it | `RevertWithLinks` |
 
 ## Not verified (honest gaps)
 
