@@ -279,5 +279,7 @@ Branch `fix/revert-links`, eqk 0.1.1; details in [reviews/review-round-4.md](rev
   the two `revert` cases pass 8 of 8 ([results](reviews/skill-evals/2026-12-skill-0.1.5/README.md)).
   With skill 0.1.6, four cases: 16 of 17 pass, 1 unclear
   ([results](reviews/skill-evals/2026-12-skill-0.1.6/README.md)).
-  Not a rate, and not yet scored by a second evaluator.
+  Not a rate. Two more evaluators
+  scored all 65 lines blind; all three agree on 62
+  ([agreement](reviews/skill-evals/2026-12-blind/README.md)).
 - Redaction is pattern-based; it is a safety net, not a guarantee.

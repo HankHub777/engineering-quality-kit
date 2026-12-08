@@ -747,3 +747,8 @@ fixed.
 
 **Eval rerun,** four cases, one run each: 16 of 17 lines pass, 1 unclear, 0 fail
 ([scores](skill-evals/2026-12-skill-0.1.6/scores-claude-code.md)).
+
+**Blind scores (2026-12-07/08).** Claude Sonnet 5.5 and GPT-6.2 Sol scored all 65 lines of the four runs
+without seeing evaluator 1's scores. All three agree on 62; the 3 disagreements are lines evaluator 1 had
+scored unclear, and come from their wording. Sonnet 5.5 also found four problems no expect line covers
+([agreement and findings](skill-evals/2026-12-blind/README.md)). Rewording those lines is not done yet.
