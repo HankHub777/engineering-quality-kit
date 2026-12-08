@@ -705,7 +705,10 @@ class AC8Revert(AcceptanceBase):
 
     def test_revert_restores_tree(self) -> None:
         before = snapshot(self.root)
+        plan = eqk(self.root, "plan", "--profile", "python-data").stdout
         eqk(self.root, "apply", "--profile", "python-data", "--yes")
+        for path in set(snapshot(self.root)) - set(before):
+            self.assertIn(f"[create] {path} ", plan, "plan must name every file apply creates")
         eqk(self.root, "verify")  # creates evidence/reports too
         r = eqk(self.root, "revert")
         self.assertEqual(r.returncode, 0, r.stderr)

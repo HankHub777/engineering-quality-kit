@@ -547,6 +547,231 @@ class QualityDirSymlinks(QualityDirVictim):
         self.assertTrue(ok, why)
 
 
+class ForgedManifest(TempRepo):
+    """G-8: applied.json may come from a crafted repo; it must not make revert delete the user's files."""
+
+    def forge(self, rel: str) -> None:
+        digest = hashlib.sha256((self.root / rel).read_bytes()).hexdigest()
+        (self.root / ".quality").mkdir(exist_ok=True)
+        entry = {"path": rel, "sha256": digest, "complete": True}
+        (self.root / adoption.MANIFEST).write_text(json.dumps({"created": [entry]}))
+
+    def test_a_file_eqk_never_creates_is_kept(self) -> None:
+        (self.root / "src").mkdir()
+        (self.root / "src/main.py").write_text("x = 1\n")
+        for rel in ("src/main.py", "src/../src/main.py"):
+            self.forge(rel)
+            for force in (False, True):
+                with self.subTest(rel=rel, force=force):
+                    res = adoption.revert(self.root, force=force)
+                    self.assertTrue((self.root / "src/main.py").exists())
+                    self.assertEqual((res["removed"], res["complete"]), ([], False))
+                    self.assertIn("not a file eqk creates", res["kept"][0]["reason"])
+
+    def test_the_users_own_config_is_kept(self) -> None:
+        """The path is one eqk can create, but the content is not eqk's."""
+        (self.root / "ruff.toml").write_text("line-length = 88\n")
+        self.forge("ruff.toml")
+        res = adoption.revert(self.root)
+        self.assertTrue((self.root / "ruff.toml").exists())
+        self.assertIn("--force", res["kept"][0]["reason"])
+
+    def test_force_is_not_suggested_without_a_warning(self) -> None:
+        """G-8: --force does delete a config the record names, so the message must say to look first."""
+        (self.root / "ruff.toml").write_text("line-length = 88\n")
+        self.forge("ruff.toml")
+        self.assertIn("check it first", adoption.revert(self.root)["kept"][0]["reason"])
+
+    def test_a_foreign_eqk_json_is_kept(self) -> None:
+        """G-9: a matching hash in the record does not make a file eqk's."""
+        cfg = self.root / adoption.CONFIG
+        cfg.parent.mkdir()
+        for text in ("my own notes\n", '{"profile": "minimal", "mine": 1}\n'):
+            with self.subTest(text=text):
+                cfg.write_text(text)
+                self.forge(adoption.CONFIG)
+                self.assertFalse(adoption.revert(self.root)["complete"])
+                self.assertEqual(cfg.read_text(), text)
+
+    def test_foreign_files_among_the_run_outputs_are_kept(self) -> None:
+        """G-9: evidence/ and reports/ are not deleted wholesale because the record does not list them."""
+        run = "20261204T065324Z-0a1b2c"
+        mine = [".quality/evidence/mine.txt", f".quality/evidence/{run}/notes.txt", ".quality/reports/mine.json"]
+        outputs = [f".quality/evidence/{run}/py.lint.log", f".quality/reports/{run}.json", f".quality/reports/{run}.md"]
+        outputs += [".quality/reports/latest.json", ".quality/cache/ruff/x"]
+        adoption.apply(self.root, "minimal")
+        for rel in mine + outputs:
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / rel).write_text("x\n")
+        res = adoption.revert(self.root)
+        self.assertEqual([r for r in mine if not (self.root / r).exists()], [])
+        self.assertEqual([r for r in outputs if (self.root / r).exists()], [])
+        self.assertEqual({k["path"] for k in res["kept"]}, set(mine))
+        self.assertTrue(res["complete"], "everything of eqk's is gone")
+        self.assertFalse((self.root / adoption.MANIFEST).exists())
+
+    def test_every_profile_can_still_be_reverted(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        (self.root / "a.md").write_text("# A\n")
+        before = tree(self.root)
+        for pid in profiles.list_ids():
+            with self.subTest(profile=pid):
+                adoption.apply(self.root, pid)
+                res = adoption.revert(self.root)
+                self.assertTrue(res["complete"], res)
+                self.assertEqual(tree(self.root), before)
+
+
+class RevertWithLinks(TempRepo):
+    """R-12: revert cleans up inside the repo, never follows a link, and lists what is left."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        (self.root / "a.py").write_text("x = 1\n")
+        self.before = tree(self.root)
+        adoption.apply(self.root, "python-data")
+        self.outside = self.base / "outside"
+
+    def link(self, target: Path, link: Path) -> None:
+        if sys.platform == "win32":  # a junction: needs no privilege
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True)
+        else:
+            os.symlink(os.path.relpath(target, link.parent), link)
+
+    def run_revert(self, *args: str) -> int:
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+                code = cli.main(["revert", *args, str(self.root)])
+        self.output = out.getvalue() + err.getvalue()
+        return code
+
+    def link_inside(self) -> None:
+        self.outside.mkdir()
+        (self.outside / "keep.txt").write_text("precious\n")
+        (self.root / ".quality/cache/sub").mkdir(parents=True)
+        (self.root / ".quality/cache/sub/x.json").write_text("{}")
+        self.link(self.outside, self.root / ".quality/cache/link")
+
+    def link_quality(self) -> None:
+        os.rename(self.root / ".quality", self.outside)
+        (self.outside / "keep-me.txt").write_text("precious\n")
+        self.link(self.outside, self.root / ".quality")
+
+    def test_link_inside_quality(self) -> None:
+        self.link_inside()
+        victim = tree(self.outside)
+        self.assertEqual(self.run_revert(), 4, self.output)
+        self.assertFalse((self.root / "ruff.toml").exists())
+        self.assertFalse((self.root / ".quality/cache/sub").exists())
+        self.assertTrue(os.path.lexists(self.root / ".quality/cache/link"))
+        self.assertTrue((self.root / adoption.MANIFEST).is_file(), "revert must be repeatable")
+        for text in (".quality/cache/link", "outside", "--remove-links"):
+            self.assertIn(text, self.output)
+        self.assertEqual(self.run_revert("--remove-links"), 0, self.output)
+        self.assertEqual(tree(self.root), self.before)
+        self.assertEqual(tree(self.outside), victim)
+
+    def test_quality_itself_is_a_link(self) -> None:
+        self.link_quality()
+        victim = tree(self.outside)
+        self.assertEqual(self.run_revert(), 4, self.output)
+        self.assertFalse((self.root / "ruff.toml").exists())
+        self.assertTrue(os.path.lexists(self.root / ".quality"))
+        for name in ("eqk.json", ".gitignore", "applied.json"):
+            self.assertIn(str((self.outside / name).resolve()), self.output)
+        self.assertNotIn("keep-me.txt", self.output, "only recorded files are listed")
+        self.assertEqual(self.run_revert("--remove-links"), 0, self.output)
+        self.assertIn(str((self.outside / "eqk.json").resolve()), self.output, "what stays outside is still listed")
+        self.assertEqual(tree(self.root), self.before)
+        self.assertEqual(tree(self.outside), victim)
+
+    def test_force_does_not_follow_or_remove_links(self) -> None:
+        self.link_quality()
+        victim = tree(self.outside)
+        self.assertEqual(self.run_revert("--force"), 4, self.output)
+        self.assertTrue(os.path.lexists(self.root / ".quality"))
+        self.assertEqual(tree(self.outside), victim)
+
+    def test_links_stay_while_an_edited_file_is_kept(self) -> None:
+        """Without the link the record is out of reach, and the edited file could not be reverted."""
+        self.link_quality()
+        (self.root / "ruff.toml").write_text("mine = 1\n")
+        self.assertEqual(self.run_revert("--remove-links"), 4, self.output)
+        self.assertIn("links were not removed", self.output)
+        self.assertTrue(os.path.lexists(self.root / ".quality"))
+        self.assertTrue((self.root / "ruff.toml").exists())
+
+    def test_link_without_a_record(self) -> None:
+        self.link_quality()
+        (self.outside / "applied.json").unlink()
+        self.assertEqual(self.run_revert("--remove-links"), 4, self.output)
+        self.assertIn("link", self.output)
+        self.assertTrue(os.path.lexists(self.root / ".quality"))
+
+    def test_an_invalid_record_behind_a_link_is_never_printed(self) -> None:
+        """G-10: the message may end up in a chat or a CI log."""
+        self.link_quality()
+        for data in (
+            b"MARKER\n\xff",
+            b"MARKER",
+            b'{"created": [{"path": ["MARKER"], "sha256": "x"}]}',
+            b'{"MARKER": 1}',
+        ):
+            with self.subTest(data=data):
+                (self.outside / "applied.json").write_bytes(data)
+                self.assertEqual(self.run_revert(), 4, self.output)
+                self.assertIn("applied.json is invalid", self.output)
+                self.assertNotIn("MARKER", self.output)
+
+    def test_a_record_that_is_itself_a_link_is_not_read(self) -> None:
+        """G-10, and R-13: nothing is removed, so there is no half-done state without a record."""
+        record = self.base / "record.json"
+        os.rename(self.root / adoption.MANIFEST, record)
+        symlink_or_skip(self, record, self.root / adoption.MANIFEST)
+        before = tree(self.root)
+        for args in ([], ["--remove-links"], ["--force"]):
+            with self.subTest(args=args), mock.patch("eqk.adoption.json.loads", side_effect=AssertionError("read")):
+                self.assertEqual(self.run_revert(*args), 4, self.output)
+                self.assertEqual(tree(self.root), before)
+
+    def test_remove_links_can_be_repeated_after_a_locked_file(self) -> None:
+        """R-13"""
+        if sys.platform != "win32" and os.geteuid() == 0:
+            self.skipTest("needs POSIX permissions and a non-root user")
+        self.link_inside()
+        sub = self.root / ".quality/cache/sub"
+        with open(sub / "x.json", "rb") if sys.platform == "win32" else contextlib.nullcontext():
+            if sys.platform != "win32":
+                sub.chmod(0o500)
+            self.assertEqual(self.run_revert("--remove-links"), 4, self.output)
+        if sys.platform != "win32":
+            sub.chmod(0o700)
+        self.assertEqual(self.run_revert("--remove-links"), 0, self.output)
+        self.assertEqual(tree(self.root), self.before)
+
+    def test_a_forged_entry_does_not_block_remove_links(self) -> None:
+        """R-14"""
+        self.link_quality()
+        record = self.outside / "applied.json"
+        manifest = json.loads(record.read_text())
+        manifest["created"].append({"path": "a.py", "sha256": "0"})
+        record.write_text(json.dumps(manifest))
+        victim = tree(self.outside)
+        self.assertEqual(self.run_revert(), 4, self.output)
+        self.assertNotIn("delete its entry", self.output, "the record is behind the link")
+        self.assertEqual(self.run_revert("--remove-links"), 4, self.output)  # 4: the record named a foreign file
+        self.assertEqual(tree(self.root), self.before)
+        self.assertEqual(tree(self.outside), victim)
+
+    def test_created_file_replaced_by_a_link(self) -> None:
+        own = self.root / "own.toml"
+        os.rename(self.root / "ruff.toml", own)
+        symlink_or_skip(self, own, self.root / "ruff.toml")
+        self.assertEqual(self.run_revert("--force"), 4, self.output)
+        self.assertTrue(own.exists())
+        self.assertTrue(os.path.lexists(self.root / "ruff.toml"))
+
+
 class VerifyReadsConfigSafely(TempRepo):
     """R-3: verify reads .quality/eqk.json only through a safe .quality, even with --out."""
 
@@ -651,10 +876,10 @@ class CrlfCheckout(TempRepo):
         self.assertEqual([k["path"] for k in adoption.revert(self.root)["kept"]], ["ruff.toml"])
 
     def test_partial_file_with_crlf(self) -> None:
-        content = "one\ntwo\nthree\n"
+        content = profiles.template("ruff.toml")
         (self.root / ".quality").mkdir()
-        (self.root / "f.txt").write_bytes(b"one\r\ntwo\r\nth")
-        entry = {"path": "f.txt", "sha256": "0" * 64, "complete": False, "expected": content}
+        (self.root / "ruff.toml").write_bytes(content[: len(content) // 2].replace("\n", "\r\n").encode())
+        entry = {"path": "ruff.toml", "sha256": "0" * 64, "complete": False, "expected": content}
         (self.root / adoption.MANIFEST).write_text(json.dumps({"created": [entry]}))
         self.assertTrue(adoption.revert(self.root)["complete"])
 
@@ -720,7 +945,7 @@ class LockedFiles(TempRepo):
     def check_locked(self, rel: str) -> None:
         before = tree(self.root)
         adoption.apply(self.root, "minimal")
-        log = self.root / ".quality/evidence/run/x.log"
+        log = self.root / ".quality/evidence/20261204T065324Z-0a1b2c/x.log"
         log.parent.mkdir(parents=True)
         log.write_text("x")
         with self.undeletable(self.root / rel):
@@ -736,7 +961,7 @@ class LockedFiles(TempRepo):
         self.check_locked(".quality/eqk.json")
 
     def test_run_output(self) -> None:
-        self.check_locked(".quality/evidence/run/x.log")
+        self.check_locked(".quality/evidence/20261204T065324Z-0a1b2c/x.log")
 
 
 class WindowsPaths(TempRepo):
