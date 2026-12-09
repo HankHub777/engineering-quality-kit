@@ -6,7 +6,7 @@ tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 
 Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 
-**Result: 133 tests, 128 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
+**Result: 136 tests, 131 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
 5 skips are the "needs Windows …" tests; they run on the Windows CI jobs.
 
 ## Acceptance criteria
@@ -262,6 +262,11 @@ Found while deciding S-5 (round 4, step 4) and in two independent reviews.
 |---|---|---|---|
 | G-4 | The report showed only the tool's version, so a run on the wrong Python could be reported as `pass` | `tool.python` in schema 0.2; a mismatch with `.python-version` is a check limitation | `ToolPython` |
 | E-1 | No way to keep a repository's own tools (for example a committed `.venv/bin/ruff`) from running | `verify --no-repo-tools`: tools from `PATH` only, stated in the limitations | `NoRepoTools` |
+| E-2 | With the repository's `.venv` activated, `--no-repo-tools` found its ruff on `PATH` (found by code review) | `PATH` entries inside the repository, and relative ones, are dropped for the lookup and for the tools | `NoRepoTools` |
+| E-3 | The report said `node_modules` tools were not used, but npm puts `node_modules/.bin` on the test script's `PATH` | the limitation says so; `js.test` too | `NoRepoTools` |
+| E-4 | A missing tool was reported as "not found in repo .venv … or PATH" next to "the repository's own copy was not used" | the error names where eqk looked | `NoRepoTools` |
+| E-5 | A failure caused by packages only in the repository's environment looked like a code failure | the check's limitation says a failure can come from that | `NoRepoTools` |
+| G-11 | `tool.python` was null when pip wrote its `/bin/sh` wrapper for a path with spaces | quoted paths are read whole | `ToolPython` |
 
 `inspect --json` and `plan --json` are unchanged. Windows launchers are parsed only in a unit test
 here; CI shows whether pip's launchers there give a version.

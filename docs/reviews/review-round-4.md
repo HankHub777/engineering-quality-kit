@@ -824,5 +824,6 @@ content snapshot id and check config hash (roadmap P1) wait until a consumer nee
 | G-4 | schema 0.2: each check's `tool.python`; a mismatch with `.python-version` is a check limitation |
 | E-1 | `verify --no-repo-tools`: tools from `PATH` only; no report field, stated in the limitations |
 | R-15 (docs) | `LIMITATIONS_AND_ROADMAP.md` still described the template trap fixed by R-15 |
+| E-2 to E-5, G-11 | code review of PR #19: an activated `.venv` on `PATH`, npm's `node_modules/.bin`, the missing-tool message, a hint about missing packages, and pip's wrapper for paths with spaces |
 
 Not changed: the skill. Rule 7 could offer `--no-repo-tools`; that needs the owner's decision.

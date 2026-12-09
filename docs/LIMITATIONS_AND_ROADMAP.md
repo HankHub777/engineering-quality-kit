@@ -56,7 +56,8 @@
   inspected (G-5).
 - **`verify` runs code from the repository by design**: its tests, its tool plugins and the
   tools in its `.venv` and `node_modules`. `--no-repo-tools` leaves out the last of these only
-  (E-1); `plan` still shows the repository's tools as "ready". Only `inspect` and `plan` are meant
+  (E-1, E-2), and not for npm, which puts `node_modules/.bin` on the test script's `PATH` (E-3);
+  `plan` still shows the repository's tools as "ready". Only `inspect` and `plan` are meant
   to be safe on an untrusted repository.
 - **Repositories with their own git filter drivers can show as dirty.** eqk turns off filters
   defined in the repo's own config (for example after `git lfs install --local`); the user's
