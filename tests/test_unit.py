@@ -895,6 +895,26 @@ class RuffNotes(TempRepo):
         report, _ = verify_mod.verify(self.root, "minimal", only={"py.lint"}, out=self.base / "out")
         return next(c for c in report["checks"] if c["check_id"] == "py.lint")
 
+    def test_extend_outside(self) -> None:
+        cases = {
+            "../shared.toml": "extends '../shared.toml', outside the repository",
+            "~/ruff.toml": "which depends on the user's home folder or environment",
+            "${CFG}/ruff.toml": "which depends on the user's home folder or environment",
+            "base.toml": "extends '/elsewhere/ruff.toml' (through base.toml), outside the repository",
+        }
+        (self.root / "base.toml").write_text('extend = "/elsewhere/ruff.toml"\n')
+        for value, want in cases.items():
+            with self.subTest(value=value):
+                (self.root / "ruff.toml").write_text(f"extend = {json.dumps(value)}\n")
+                self.assertIn(want, " ".join(inspection.detect(self.root)["warnings"]))
+        (self.root / "base.toml").write_text("")
+        self.assertEqual([w for w in inspection.detect(self.root)["warnings"] if "ruff" in w], [])
+        (self.root / "ruff.toml").unlink()
+        (self.root / "pyproject.toml").write_text('[tool.ruff]\nextend = "../x.toml"\n')
+        self.assertIn(
+            "ruff config pyproject.toml extends '../x.toml'", " ".join(inspection.detect(self.root)["warnings"])
+        )
+
     def test_no_config(self) -> None:
         (self.root / "a.py").write_text("x = 1\n")
         fake_ruff(self.root)
