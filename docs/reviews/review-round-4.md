@@ -848,4 +848,3 @@ with its `.git` (the sender controls the index), copies installed from the repos
 (`pip install -e .`, `npm install`), links into committed files or a committed link folder,
 submodules, case-insensitive file systems, and git settings in the repository (eqk's safe git
 calls). Hence an uncommitted copy is `unknown`, never safe.
-
