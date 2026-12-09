@@ -62,6 +62,7 @@ _SHEBANG_RE = re.compile(rb"#![ \t]*(\S+)(?:[ \t]+(\S+))?")
 _SH_EXEC_RE = re.compile(rb"'''exec' (?:\"([^\"\r\n]+)\"|(\S+))")  # pip quotes a path with spaces
 _LAUNCHER_RE = re.compile(rb'#!"?([A-Za-z]:[\\/][^"\r\n]*?pythonw?\.exe)"?\r?\n', re.IGNORECASE)
 _PY_VERSION = "import sys; print('%d.%d.%d' % sys.version_info[:3])"
+_NATIVE_TOOLS = ("ruff",)  # E-8: compiled programs; a Python interpreter behind one means another program
 
 
 def _interpreter(data: bytes, path_dirs: list[str]) -> str | None:
@@ -223,6 +224,11 @@ def run_check(
         r["limitations"].append(
             "the repository has no ruff config: ruff may use one from a parent folder or the user's own "
             "(~/.config/ruff), so the result can differ between machines"
+        )
+    if check["tool"] in _NATIVE_TOOLS and r["tool"]["python"]:  # E-8
+        r["limitations"].append(
+            f"this {check['tool']} ({source}) is a Python script running on Python {r['tool']['python']}, "
+            f"not {check['tool']}'s own program: check where it comes from before trusting the result"
         )
     declared, py = _declared_python(root), r["tool"]["python"]
     if declared and py and not (py + ".").startswith(declared + "."):

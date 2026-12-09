@@ -915,6 +915,15 @@ class RuffNotes(TempRepo):
             "ruff config pyproject.toml extends '../x.toml'", " ".join(inspection.detect(self.root)["warnings"])
         )
 
+    def test_ruff_that_is_a_python_script(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        fake_ruff(self.root, python=sys.executable)
+        with contextlib.ExitStack() as stack:
+            if sys.platform == "win32":  # a .cmd names no interpreter
+                stack.enter_context(mock.patch.object(verify_mod, "_tool_python", return_value="3.13.0"))
+            text = " ".join(self.lint()["limitations"])
+        self.assertIn("this ruff (repo-venv) is a Python script running on Python", text)
+
     def test_no_config(self) -> None:
         (self.root / "a.py").write_text("x = 1\n")
         fake_ruff(self.root)
