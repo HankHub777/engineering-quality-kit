@@ -888,6 +888,21 @@ class ToolPython(TempRepo):
         )
 
 
+class RuffNotes(TempRepo):
+    """E-6 to E-8: what decides a ruff result, beyond its exit code."""
+
+    def lint(self) -> dict:
+        report, _ = verify_mod.verify(self.root, "minimal", only={"py.lint"}, out=self.base / "out")
+        return next(c for c in report["checks"] if c["check_id"] == "py.lint")
+
+    def test_no_config(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        fake_ruff(self.root)
+        self.assertIn("the repository has no ruff config", " ".join(self.lint()["limitations"]))
+        (self.root / "ruff.toml").write_text("")
+        self.assertNotIn("no ruff config", " ".join(self.lint()["limitations"]))
+
+
 class NoRepoTools(TempRepo):
     """E-1: verify --no-repo-tools does not run the tools a repository brings along."""
 

@@ -219,6 +219,11 @@ def run_check(
         return r
     env = _tool_env(out_dir, root, repo_tools)
     r["tool"].update(version=_tool_version(exe, root, env), source=source, python=_tool_python(exe, root, env))
+    if check["tool"] == "ruff" and not info["configs"].get("ruff_config"):  # E-6
+        r["limitations"].append(
+            "the repository has no ruff config: ruff may use one from a parent folder or the user's own "
+            "(~/.config/ruff), so the result can differ between machines"
+        )
     declared, py = _declared_python(root), r["tool"]["python"]
     if declared and py and not (py + ".").startswith(declared + "."):
         r["limitations"].append(f"ran on Python {py}; the repository's .python-version asks for {declared}")
