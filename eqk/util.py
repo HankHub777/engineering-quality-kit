@@ -166,13 +166,36 @@ _REPO_TOOL_DIRS = (
 )
 
 
-def resolve_tool(name: str, root: Path) -> tuple[str | None, str | None]:
-    """Find a tool: repo-local environments first, then PATH. Never installs anything."""
-    for sub, label in _REPO_TOOL_DIRS:
+def tool_path_dirs(root: Path, repo_tools: bool = True) -> list[str]:
+    """The PATH entries tools are looked up in, and that the tools themselves get.
+
+    Without repo_tools, entries inside the repository (an activated .venv, node_modules/.bin) are
+    dropped (E-2), and so are relative ones: the tools run in the repository.
+    """
+    dirs = _path_dirs()
+    if repo_tools:
+        return dirs
+    inside = root.resolve()
+    kept = []
+    for d in dirs:
+        if not d or not os.path.isabs(d):
+            continue
+        real = Path(os.path.realpath(d))
+        if not real.is_relative_to(inside):
+            kept.append(d)
+    return kept
+
+
+def resolve_tool(name: str, root: Path, repo_tools: bool = True) -> tuple[str | None, str | None]:
+    """Find a tool: repo-local environments first, then PATH; without repo_tools, PATH outside the repo.
+
+    Never installs anything.
+    """
+    for sub, label in _REPO_TOOL_DIRS if repo_tools else ():
         found = _find_in(name, [str(root / sub)])
         if found:
             return found, label
-    found = _find_in(name, _path_dirs())
+    found = _find_in(name, tool_path_dirs(root, repo_tools))
     return (found, "PATH") if found else (None, None)
 
 

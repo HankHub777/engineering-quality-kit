@@ -49,6 +49,12 @@ test_junction_inside_quality_dir (tests.test_unit.Junctions.test_junction_inside
 test_quality_dir_is_a_junction (tests.test_unit.Junctions.test_quality_dir_is_a_junction) ... skipped 'needs Windows junctions'
 test_created_file (tests.test_unit.LockedFiles.test_created_file) ... ok
 test_run_output (tests.test_unit.LockedFiles.test_run_output) ... ok
+test_npm_scripts_still_use_node_modules (tests.test_unit.NoRepoTools.test_npm_scripts_still_use_node_modules)
+E-3: the report must not claim that node_modules tools are out of the test script's reach. ... ok
+test_repo_folders_on_path_are_left_out (tests.test_unit.NoRepoTools.test_repo_folders_on_path_are_left_out)
+E-2: an activated .venv puts the repository's tools on PATH. ... ok
+test_repo_tool_not_used (tests.test_unit.NoRepoTools.test_repo_tool_not_used) ... ok
+test_repo_tool_used_by_default (tests.test_unit.NoRepoTools.test_repo_tool_used_by_default) ... ok
 test_all_gates_pass (tests.test_unit.Overall.test_all_gates_pass) ... ok
 test_any_gate_fail (tests.test_unit.Overall.test_any_gate_fail) ... ok
 test_gate_not_run_is_incomplete (tests.test_unit.Overall.test_gate_not_run_is_incomplete) ... ok
@@ -65,7 +71,7 @@ test_apply_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.tes
 test_normal_adopted_repo_is_safe (tests.test_unit.QualityDirSymlinks.test_normal_adopted_repo_is_safe) ... ok
 test_revert_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.test_revert_refuses_symlinked_quality_dir) ... ok
 test_verify_refuses_symlinked_report (tests.test_unit.QualityDirSymlinks.test_verify_refuses_symlinked_report) ... kept    .quality (link to ../victim; not followed)
-kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-r_gvci6g/victim/applied.json, behind a link; eqk does not delete it)
+kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-jyr1g9by/victim/applied.json, behind a link; eqk does not delete it)
 Not finished: .quality is or contains a link. The repository may have been crafted to make
 tools delete files elsewhere, or someone set the link up on purpose. Your choice:
   - leave it as it is
@@ -94,6 +100,9 @@ test_remove_links_can_be_repeated_after_a_locked_file (tests.test_unit.RevertWit
 R-13 ... ok
 test_remove_links_is_offered_only_when_it_can_work (tests.test_unit.RevertWithLinks.test_remove_links_is_offered_only_when_it_can_work)
 R-16 ... ok
+test_extend_outside (tests.test_unit.RuffNotes.test_extend_outside) ... ok
+test_no_config (tests.test_unit.RuffNotes.test_no_config) ... ok
+test_ruff_that_is_a_python_script (tests.test_unit.RuffNotes.test_ruff_that_is_a_python_script) ... ok
 test_killed_child_is_reaped_after_give_up (tests.test_unit.RunCheckProcesses.test_killed_child_is_reaped_after_give_up)
 R-6: after the N-8 give-up path the SIGKILLed direct child must not stay a zombie. ... ok
 test_setsid_descendant_holding_pipe_does_not_hang (tests.test_unit.RunCheckProcesses.test_setsid_descendant_holding_pipe_does_not_hang) ... ok
@@ -110,6 +119,13 @@ test_runtime_error_subclasses_from_eqk_bugs_exit_5 (tests.test_unit.StateVsInter
 R-7: RecursionError / a plain RuntimeError raised by Python are eqk bugs, not usage errors. ... ok
 test_note_and_file_lines_are_not_errors (tests.test_unit.Summary.test_note_and_file_lines_are_not_errors) ... ok
 test_current_content_is_pinned (tests.test_unit.TemplatePins.test_current_content_is_pinned) ... ok
+test_declared_python (tests.test_unit.ToolPython.test_declared_python) ... ok
+test_env_shebang_uses_path (tests.test_unit.ToolPython.test_env_shebang_uses_path) ... ok
+test_mismatch_is_a_limitation (tests.test_unit.ToolPython.test_mismatch_is_a_limitation) ... ok
+test_sh_wrapper_with_spaces (tests.test_unit.ToolPython.test_sh_wrapper_with_spaces)
+G-11: pip writes the /bin/sh wrapper exactly when the path is long or has spaces. ... ok
+test_shebang_forms (tests.test_unit.ToolPython.test_shebang_forms) ... ok
+test_windows_launcher (tests.test_unit.ToolPython.test_windows_launcher) ... ok
 test_unknown_skip_or_only_is_usage_error (tests.test_unit.UnknownCheckIds.test_unknown_skip_or_only_is_usage_error) ... ok
 test_old_python_exits_4_with_message (tests.test_unit.UnsupportedPython.test_old_python_exits_4_with_message) ... ok
 test_supported_python_runs (tests.test_unit.UnsupportedPython.test_supported_python_runs) ... ok
@@ -161,7 +177,7 @@ test_lazy_fetch_of_a_partial_clone (tests.test_acceptance.UntrustedGitData.test_
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 126 tests in 35.566s
+Ran 139 tests in 36.799s
 
 OK (skipped=5)
 unittest exit=0
