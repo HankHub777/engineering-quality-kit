@@ -18,7 +18,7 @@ from . import __version__
 from . import profiles as profiles_mod
 from .adoption import CONFIG, QUALITY_DIR, check_applicability, quality_dir_safe
 from .inspection import detect
-from .util import UsageError, _find_in, _path_dirs, git_state, project_id, redact, resolve_tool
+from .util import UsageError, _find_in, git_state, project_id, redact, resolve_tool, tool_path_dirs
 
 SCHEMA_VERSION = "0.2"
 MAX_SUMMARY_LINES = 15
@@ -45,10 +45,10 @@ def _text(data: bytes | str | None) -> str:
     return data or ""
 
 
-def _tool_version(exe: str, root: Path) -> str | None:
+def _tool_version(exe: str, root: Path, env: dict | None = None) -> str | None:
     try:
         p = subprocess.run(
-            [exe, "--version"], cwd=root, capture_output=True, encoding="utf-8", errors="replace", timeout=30
+            [exe, "--version"], cwd=root, env=env, capture_output=True, encoding="utf-8", errors="replace", timeout=30
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -64,15 +64,15 @@ _LAUNCHER_RE = re.compile(rb'#!"?([A-Za-z]:[\\/][^"\r\n]*?pythonw?\.exe)"?\r?\n'
 _PY_VERSION = "import sys; print('%d.%d.%d' % sys.version_info[:3])"
 
 
-def _interpreter(data: bytes) -> str | None:
-    """The Python interpreter named at the start of a tool's file, or None."""
+def _interpreter(data: bytes, path_dirs: list[str]) -> str | None:
+    """The Python interpreter named at the start of a tool's file, or None (env: looked up in path_dirs)."""
     if data.startswith(b"#!"):
         m = _SHEBANG_RE.match(data.split(b"\n", 1)[0].rstrip(b"\r"))
         if not m:
             return None
         prog, arg = m.group(1), m.group(2)
         if prog.endswith(b"/env") and arg:
-            found = _find_in(arg.decode("utf-8", "replace"), _path_dirs())
+            found = _find_in(arg.decode("utf-8", "replace"), path_dirs)
             return found if found and os.path.basename(found).startswith("python") else None
         if prog in (b"/bin/sh", b"/bin/bash"):
             sh = _SH_EXEC_RE.search(data[:4096])
@@ -83,17 +83,17 @@ def _interpreter(data: bytes) -> str | None:
     return m.group(1).decode("utf-8", "replace") if m else None
 
 
-def _tool_python(exe: str, root: Path) -> str | None:
+def _tool_python(exe: str, root: Path, env: dict | None = None) -> str | None:
     """The Python version a tool runs on, or None if it is not a Python program or unknown."""
     try:
         if os.path.getsize(exe) > 4 * 1024 * 1024:  # a native binary (ruff), not a script or launcher
             return None
         with open(exe, "rb") as fh:
-            interp = _interpreter(fh.read())
+            interp = _interpreter(fh.read(), (env or os.environ).get("PATH", os.defpath).split(os.pathsep))
         if not interp or not os.path.isfile(interp):
             return None
         p = subprocess.run(
-            [interp, "-I", "-c", _PY_VERSION], cwd=root, capture_output=True, encoding="utf-8", timeout=30
+            [interp, "-I", "-c", _PY_VERSION], cwd=root, env=env, capture_output=True, encoding="utf-8", timeout=30
         )
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return None
@@ -115,9 +115,14 @@ def _declared_python(root: Path) -> str | None:
     return m.group(1) if m else None
 
 
-def _tool_env(out_dir: Path) -> dict:
-    """Keep known tool caches out of the repo tree (verify should leave no residue)."""
+def _tool_env(out_dir: Path, root: Path | None = None, repo_tools: bool = True) -> dict:
+    """Keep known tool caches out of the repo tree (verify should leave no residue).
+
+    Without repo_tools, PATH holds no entry inside the repository (E-2).
+    """
     env = dict(os.environ)
+    if not repo_tools and root is not None:
+        env["PATH"] = os.pathsep.join(tool_path_dirs(root, False))
     cache = out_dir / "cache"
     env["RUFF_CACHE_DIR"] = str(cache / "ruff")
     env["MYPY_CACHE_DIR"] = str(cache / "mypy")
@@ -198,7 +203,8 @@ def run_check(
         )
         r["limitations"].append("check could not run; result unknown")
         return r
-    r["tool"].update(version=_tool_version(exe, root), source=source, python=_tool_python(exe, root))
+    env = _tool_env(out_dir, root, repo_tools)
+    r["tool"].update(version=_tool_version(exe, root, env), source=source, python=_tool_python(exe, root, env))
     declared, py = _declared_python(root), r["tool"]["python"]
     if declared and py and not (py + ".").startswith(declared + "."):
         r["limitations"].append(f"ran on Python {py}; the repository's .python-version asks for {declared}")
@@ -216,7 +222,7 @@ def run_check(
             text=True,
             encoding="utf-8",
             errors="replace",
-            env=_tool_env(out_dir),
+            env=env,
             start_new_session=posix,
         )
 

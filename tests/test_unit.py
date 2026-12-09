@@ -801,7 +801,7 @@ class RevertWithLinks(TempRepo):
         self.assertTrue(os.path.lexists(self.root / "ruff.toml"))
 
 
-def fake_ruff(root: Path, marker: Path | None = None, python: str | None = None) -> None:
+def fake_ruff(root: Path, marker: Path | None = None, python: str | None = None) -> Path:
     """A repository's own .venv ruff that exits 0 (and writes marker): a script on POSIX, .cmd on Windows.
 
     python: on POSIX, the interpreter for a Python script instead of a shell script.
@@ -810,7 +810,7 @@ def fake_ruff(root: Path, marker: Path | None = None, python: str | None = None)
         tool = root / ".venv/Scripts/ruff.cmd"
         tool.parent.mkdir(parents=True)
         tool.write_text((f'@echo ran>> "{marker}"\r\n' if marker else "") + "@exit /b 0\r\n")
-        return
+        return tool
     tool = root / ".venv/bin/ruff"
     tool.parent.mkdir(parents=True)
     if python:
@@ -818,6 +818,7 @@ def fake_ruff(root: Path, marker: Path | None = None, python: str | None = None)
     else:
         tool.write_text("#!/bin/sh\n" + (f"echo ran >> '{marker}'\n" if marker else "") + "exit 0\n")
     tool.chmod(0o755)
+    return tool
 
 
 class ToolPython(TempRepo):
@@ -853,9 +854,9 @@ class ToolPython(TempRepo):
 
     def test_windows_launcher(self) -> None:
         launcher = b"MZ\x90\x00...code...#!C:\\Users\\a b\\.venv\\Scripts\\python.exe\r\nPK\x03\x04zip"
-        self.assertEqual(verify_mod._interpreter(launcher), "C:\\Users\\a b\\.venv\\Scripts\\python.exe")
+        self.assertEqual(verify_mod._interpreter(launcher, []), "C:\\Users\\a b\\.venv\\Scripts\\python.exe")
         quoted = b'MZ...#!"C:\\x\\pythonw.exe"\nPK'
-        self.assertEqual(verify_mod._interpreter(quoted), "C:\\x\\pythonw.exe")
+        self.assertEqual(verify_mod._interpreter(quoted, []), "C:\\x\\pythonw.exe")
 
     def test_declared_python(self) -> None:
         f = self.root / ".python-version"
@@ -886,7 +887,7 @@ class NoRepoTools(TempRepo):
         super().setUp()
         (self.root / "a.py").write_text("x = 1\n")
         self.marker = self.base / "executed.txt"
-        fake_ruff(self.root, self.marker)
+        self.tool = fake_ruff(self.root, self.marker)
 
     def run_verify(self, *args: str) -> dict:
         argv = ["verify", "--profile", "minimal", "--only", "py.lint", "--out", str(self.base / "out"), "--json"]
@@ -907,6 +908,18 @@ class NoRepoTools(TempRepo):
         self.assertEqual(check["execution_status"], "unavailable")
         self.assertIn("the repository's own ruff (repo-venv) was not used: --no-repo-tools", check["limitations"])
         self.assertTrue(any(x.startswith("--no-repo-tools:") for x in report["limitations"]))
+
+    def test_repo_folders_on_path_are_left_out(self) -> None:
+        """E-2: an activated .venv puts the repository's tools on PATH."""
+        empty = self.base / "empty"
+        empty.mkdir()
+        path = os.pathsep.join([str(self.tool.parent), str(empty), ".", "relative"])
+        with mock.patch.dict(os.environ, {"PATH": path}):
+            report = self.run_verify("--no-repo-tools")
+            env = verify_mod._tool_env(self.base / "out", self.root, repo_tools=False)
+        self.assertFalse(self.marker.exists(), "the repository's ruff ran through PATH")
+        self.assertEqual(report["checks"][0]["execution_status"], "unavailable")
+        self.assertEqual(env["PATH"], str(empty))
 
 
 class VerifyReadsConfigSafely(TempRepo):
