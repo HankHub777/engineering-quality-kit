@@ -909,6 +909,17 @@ class NoRepoTools(TempRepo):
         self.assertIn("the repository's own ruff (repo-venv) was not used: --no-repo-tools", check["limitations"])
         self.assertTrue(any(x.startswith("--no-repo-tools:") for x in report["limitations"]))
 
+    def test_npm_scripts_still_use_node_modules(self) -> None:
+        """E-3: the report must not claim that node_modules tools are out of the test script's reach."""
+        check = {"id": "js.test", "tool": "npm", "args": ["test"], "gate": True}
+        with mock.patch.dict(os.environ, {"PATH": str(self.base / "empty")}):
+            r = verify_mod.run_check(
+                check, self.root, {"languages": []}, self.base / "out", "run", set(), None, 60, False
+            )
+            report = self.run_verify("--no-repo-tools")
+        self.assertIn("node_modules/.bin first on PATH", " ".join(r["limitations"]))
+        self.assertIn("npm still puts node_modules/.bin first on PATH", " ".join(report["limitations"]))
+
     def test_repo_folders_on_path_are_left_out(self) -> None:
         """E-2: an activated .venv puts the repository's tools on PATH."""
         empty = self.base / "empty"

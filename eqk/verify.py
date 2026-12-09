@@ -195,6 +195,11 @@ def run_check(
         _, own = resolve_tool(check["tool"], root)
         if own and own != "PATH":
             r["limitations"].append(f"the repository's own {check['tool']} ({own}) was not used: --no-repo-tools")
+        if check["tool"] == "npm":  # E-3: npm adds the repository's tools to the script's PATH itself
+            r["limitations"].append(
+                "npm runs the test script with the repository's node_modules/.bin first on PATH; "
+                "--no-repo-tools does not change that"
+            )
     if exe is None:
         r["execution_status"] = "unavailable"
         r["summary"]["errors"].append(
@@ -416,8 +421,9 @@ def verify(
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + secrets.token_hex(3)
     if not repo_tools:
         limitations.append(
-            "--no-repo-tools: tools in the repository's .venv, venv and node_modules were not used; "
-            "the tests, tool plugins and configs that run code still come from the repository"
+            "--no-repo-tools: eqk started no tool from the repository's .venv, venv or node_modules, nor from "
+            "PATH entries inside it; npm still puts node_modules/.bin first on PATH for the test script, and "
+            "tests, tool plugins and configs that run code still come from the repository"
         )
     checks = [run_check(c, root, info, out, run_id, skip or set(), only, timeout, repo_tools) for c in prof["checks"]]
     report = {
