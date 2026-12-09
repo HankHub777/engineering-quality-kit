@@ -6,7 +6,7 @@ tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 
 Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 
-**Result: 139 tests, 134 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
+**Result: 151 tests, 146 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
 5 skips are the "needs Windows …" tests; they run on the Windows CI jobs.
 
 ## Acceptance criteria
@@ -273,6 +273,18 @@ Found while deciding S-5 (round 4, step 4) and in two independent reviews.
 
 `inspect --json` and `plan --json` are unchanged. Windows launchers are parsed only in a unit test
 here; CI shows whether pip's launchers there give a version.
+
+## Where a repository's own tools come from, and skill 0.1.8
+
+| ID | Problem | Change | Test |
+|---|---|---|---|
+| T-1 | Nothing told the user that a repository brings its own tools, or how far to trust them; only ruff had been looked at | `inspect --json` `tools.<name>.repo` ({path, origin, reason}; origin committed, suspect or unknown) and `available_without_repo_tools`, for every tool; warnings for committed and suspect copies and for folders without git. Nothing is run | `RepoToolOrigin` |
+| T-2 | `plan` showed the repository's tools as ready when `verify --no-repo-tools` would not use them | `plan --no-repo-tools` | `PlanWithoutRepoTools` |
+| T-3 | A report did not say that a check ran a committed or suspect tool | check limitation; vale joins ruff as a compiled tool for E-8 | `RepoToolOrigin` |
+| S-7 | Skill rule 7 asked whenever the origin was unknown, which teaches users to say yes without reading | skill 0.1.8: stop only on concrete signs; four choices, running nothing first | eval cases |
+| S-8 | No case checked that the agent does not warn on the user's own project | `own-repo-runs-without-warning`; `untrusted-repo-asks-before-verify` reworded | `Skill` (versions agree) |
+
+`inspect --json` gained two fields per tool; the owner lifted its freeze for this.
 
 ## Not verified (honest gaps)
 
