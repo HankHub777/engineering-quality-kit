@@ -852,6 +852,14 @@ class ToolPython(TempRepo):
                 self.VERSION,
             )
 
+    def test_sh_wrapper_with_spaces(self) -> None:
+        """G-11: pip writes the /bin/sh wrapper exactly when the path is long or has spaces."""
+        for path in (b"/Users/a/My Projects/x/.venv/bin/python", b"/opt/long/path/.venv/bin/python3.13"):
+            quoted = b'"' + path + b'"' if b" " in path else path
+            wrapper = b"#!/bin/sh\n'''exec' " + quoted + b' "$0" "$@"\n' + b"' '''\nimport x\n"
+            with self.subTest(path=path):
+                self.assertEqual(verify_mod._interpreter(wrapper, []), path.decode())
+
     def test_windows_launcher(self) -> None:
         launcher = b"MZ\x90\x00...code...#!C:\\Users\\a b\\.venv\\Scripts\\python.exe\r\nPK\x03\x04zip"
         self.assertEqual(verify_mod._interpreter(launcher, []), "C:\\Users\\a b\\.venv\\Scripts\\python.exe")

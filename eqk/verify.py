@@ -59,7 +59,7 @@ def _tool_version(exe: str, root: Path, env: dict | None = None) -> str | None:
 # How a Python program names its interpreter (G-4): a shebang, pip's /bin/sh wrapper for long
 # paths, or the shebang appended to a Windows launcher (.exe). Anything else: not determined.
 _SHEBANG_RE = re.compile(rb"#![ \t]*(\S+)(?:[ \t]+(\S+))?")
-_SH_EXEC_RE = re.compile(rb"'''exec' \"?([^\"\s]+)")
+_SH_EXEC_RE = re.compile(rb"'''exec' (?:\"([^\"\r\n]+)\"|(\S+))")  # pip quotes a path with spaces
 _LAUNCHER_RE = re.compile(rb'#!"?([A-Za-z]:[\\/][^"\r\n]*?pythonw?\.exe)"?\r?\n', re.IGNORECASE)
 _PY_VERSION = "import sys; print('%d.%d.%d' % sys.version_info[:3])"
 
@@ -76,7 +76,7 @@ def _interpreter(data: bytes, path_dirs: list[str]) -> str | None:
             return found if found and os.path.basename(found).startswith("python") else None
         if prog in (b"/bin/sh", b"/bin/bash"):
             sh = _SH_EXEC_RE.search(data[:4096])
-            prog = sh.group(1) if sh else b""
+            prog = (sh.group(1) or sh.group(2)) if sh else b""
         text = prog.decode("utf-8", "replace")
         return text if os.path.basename(text).startswith("python") else None
     m = _LAUNCHER_RE.search(data)
