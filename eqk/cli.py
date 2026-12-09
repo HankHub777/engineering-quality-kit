@@ -48,6 +48,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("plan", help="show what apply would create/keep, and which checks will run")
     p.add_argument("path", nargs="?", default=".")
     p.add_argument("--profile", required=True, choices=profiles_mod.list_ids())
+    p.add_argument(
+        "--no-repo-tools",
+        action="store_true",
+        help="show the checks' tools as `verify --no-repo-tools` would find them",
+    )
     p.add_argument("--json", action="store_true")
 
     p = sub.add_parser("apply", help="create (never overwrite) the planned files")
@@ -100,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(info, indent=2) if a.json else inspection.render(info))
             return 0
         if a.cmd == "plan":
-            plan = adoption.build_plan(root, a.profile)
+            plan = adoption.build_plan(root, a.profile, repo_tools=not a.no_repo_tools)
             print(json.dumps(plan, indent=2) if a.json else adoption.render_plan(plan))
             return 0
         if a.cmd == "apply":

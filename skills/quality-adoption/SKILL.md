@@ -2,8 +2,8 @@
 name: quality-adoption
 description: Add, check, or remove lint/type/test quality gates in a Python, TypeScript or docs repository using engineering-quality-kit (eqk), with evidence-backed results. Use when asked to "set up quality checks", "add linting/tests to this repo", "is this repo passing its checks", or to adopt quality tooling in an existing project without breaking its setup. Not for writing the tests themselves or fixing the lint findings.
 metadata:
-  version: 0.1.7
-  requires: eqk >= 0.1.1, Python 3.11+
+  version: 0.1.8
+  requires: eqk >= 0.2.0, Python 3.11+
 ---
 
 # Quality adoption
@@ -39,14 +39,26 @@ the evidence honestly.
      seen a link: it does not follow links. Do not try it on a copy; a copied link can still
      lead to the real target. **This needs eqk 0.1.1 or newer (`eqk --version`).** With an older
      version, do not run `revert` when `.quality` is or contains a link: stop and say so.
-7. `eqk verify` runs the project's own code: its tests, and any tools in its `.venv` or
-   `node_modules`. Skipping the tests does not avoid that. Being asked to run or report the
-   checks is a go-ahead. Being asked only to set up or remove the kit is not: do not run
-   `verify` first; ask for it together with the plan and say that it runs the project's code.
-   If the repository's origin is unknown or something in it looks crafted, explain the risk
-   and ask even when checks were requested. Then do not recommend running any of its code: offer
-   running nothing first, and for any other option name what would run. Do not describe a
-   protection, such as a sandbox, as making it safe unless you have checked what it prevents.
+7. **Running the project's code.** `eqk verify` runs the project's code: its tests, tool plugins and
+   configs that run code (mypy plugins, ESLint configs), and by default the tools in its `.venv`,
+   `venv` or `node_modules`. Skipping the tests does not avoid all of that.
+   - Being asked to run or report the checks is a go-ahead. Being asked only to set up or remove
+     the kit is not: ask for `verify` together with the plan and say that it runs the project's code.
+   - **Stop and ask first, even when checks were requested, only when** the user says the
+     repository comes from someone else or is not trusted, `eqk inspect` warns that the repository
+     brings its own tool (origin `committed` or `suspect`), or eqk refused because of crafted state
+     (rule 6). An `unknown` origin alone is no reason to stop: run, and name the repository's own
+     tools that ran (`tool.source` in the report).
+   - When you stop, name what would run (inspect's `repo` paths, the tests) and offer, in this
+     order: (1) run nothing; (2) `eqk verify --no-repo-tools --skip <test checks>`: the user's own
+     tools, no tests, so the result is `incomplete`; (3) `eqk verify --no-repo-tools`: the tests
+     still run the repository's code, and npm scripts still use its `node_modules/.bin`; (4) run
+     it as it is. Recommend nothing beyond (1). For (2) and (3), say which checks would have no
+     tool (`available_without_repo_tools`, or `eqk plan --no-repo-tools`); do not install any.
+   - Ask once per repository in a conversation: a yes covers later runs with the same options.
+     Never record that consent in the repository.
+   - Do not describe a protection, such as a sandbox, as making it safe unless you have checked
+     what it prevents.
 8. **Facts from output only.** State facts about tools, files and results only as a command's
    output shows them. If you have not checked something, say so instead of guessing; a wrong fact
    can change what the user decides.
@@ -58,9 +70,9 @@ Python can run files from the repository you are checking before eqk starts.
 
 ```bash
 eqk inspect [PATH] [--json]
-eqk plan    [PATH] --profile {minimal|python-data|typescript-web|docs} [--json]
+eqk plan    [PATH] --profile {minimal|python-data|typescript-web|docs} [--no-repo-tools] [--json]
 eqk apply   [PATH] --profile NAME --yes
-eqk verify  [PATH] [--profile NAME] [--skip ids] [--only ids] [--json]
+eqk verify  [PATH] [--profile NAME] [--skip ids] [--only ids] [--no-repo-tools] [--json]
 eqk revert  [PATH] [--remove-links] [--force]
 ```
 

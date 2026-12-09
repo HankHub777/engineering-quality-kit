@@ -166,6 +166,15 @@ _REPO_TOOL_DIRS = (
 )
 
 
+def repo_tool_path(name: str, root: Path) -> str | None:
+    """The tool in the repository's own environments (.venv, venv, node_modules), if any."""
+    for sub, _ in _REPO_TOOL_DIRS:
+        found = _find_in(name, [str(root / sub)])
+        if found:
+            return found
+    return None
+
+
 def tool_path_dirs(root: Path, repo_tools: bool = True) -> list[str]:
     """The PATH entries tools are looked up in, and that the tools themselves get.
 

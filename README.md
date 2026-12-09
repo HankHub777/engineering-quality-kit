@@ -45,6 +45,7 @@ eqk plan    PATH --profile python-data   # what would change (diff), nothing wri
 eqk apply   PATH --profile python-data --yes
 eqk verify  PATH                         # report -> PATH/.quality/reports/latest.json
 eqk verify  PATH --no-repo-tools         # use tools from PATH, not the repo's .venv/node_modules
+eqk plan    PATH --profile minimal --no-repo-tools   # which tools that would find
 eqk revert  PATH [--remove-links]        # remove exactly what apply created
 ```
 
