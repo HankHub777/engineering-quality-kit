@@ -801,6 +801,25 @@ class RevertWithLinks(TempRepo):
         self.assertTrue(os.path.lexists(self.root / "ruff.toml"))
 
 
+def fake_ruff(root: Path, marker: Path | None = None, python: str | None = None) -> None:
+    """A repository's own .venv ruff that exits 0 (and writes marker): a script on POSIX, .cmd on Windows.
+
+    python: on POSIX, the interpreter for a Python script instead of a shell script.
+    """
+    if sys.platform == "win32":
+        tool = root / ".venv/Scripts/ruff.cmd"
+        tool.parent.mkdir(parents=True)
+        tool.write_text((f'@echo ran>> "{marker}"\r\n' if marker else "") + "@exit /b 0\r\n")
+        return
+    tool = root / ".venv/bin/ruff"
+    tool.parent.mkdir(parents=True)
+    if python:
+        tool.write_text(f"#!{python}\nimport sys\nsys.exit(0)\n")
+    else:
+        tool.write_text("#!/bin/sh\n" + (f"echo ran >> '{marker}'\n" if marker else "") + "exit 0\n")
+    tool.chmod(0o755)
+
+
 class ToolPython(TempRepo):
     """G-4: the report says which Python a Python tool ran on."""
 
@@ -845,16 +864,14 @@ class ToolPython(TempRepo):
                 f.write_text(text)
                 self.assertEqual(verify_mod._declared_python(self.root), want)
 
-    @unittest.skipIf(sys.platform == "win32", "a script tool needs a shebang")
     def test_mismatch_is_a_limitation(self) -> None:
         (self.root / "a.py").write_text("x = 1\n")
         (self.root / ".python-version").write_text("2.7\n")
-        bin_dir = self.root / ".venv/bin"
-        bin_dir.mkdir(parents=True)
-        ruff = bin_dir / "ruff"
-        ruff.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(0)\n")
-        ruff.chmod(0o755)
-        report, _ = verify_mod.verify(self.root, "minimal", only={"py.lint"}, out=self.base / "out")
+        fake_ruff(self.root, python=sys.executable)
+        with contextlib.ExitStack() as stack:
+            if sys.platform == "win32":  # a .cmd names no interpreter; launchers: test_windows_launcher
+                stack.enter_context(mock.patch.object(verify_mod, "_tool_python", return_value=self.VERSION))
+            report, _ = verify_mod.verify(self.root, "minimal", only={"py.lint"}, out=self.base / "out")
         check = next(c for c in report["checks"] if c["check_id"] == "py.lint")
         self.assertEqual(check["tool"]["python"], self.VERSION)
         self.assertIn(
@@ -862,19 +879,14 @@ class ToolPython(TempRepo):
         )
 
 
-@unittest.skipIf(sys.platform == "win32", "a script tool needs a shebang")
 class NoRepoTools(TempRepo):
     """E-1: verify --no-repo-tools does not run the tools a repository brings along."""
 
     def setUp(self) -> None:
         super().setUp()
         (self.root / "a.py").write_text("x = 1\n")
-        ruff = self.root / ".venv/bin/ruff"
-        ruff.parent.mkdir(parents=True)
-        marker = self.base / "executed.txt"
-        ruff.write_text(f"#!/bin/sh\necho ran >> '{marker}'\nexit 0\n")
-        ruff.chmod(0o755)
-        self.marker = marker
+        self.marker = self.base / "executed.txt"
+        fake_ruff(self.root, self.marker)
 
     def run_verify(self, *args: str) -> dict:
         argv = ["verify", "--profile", "minimal", "--only", "py.lint", "--out", str(self.base / "out"), "--json"]
