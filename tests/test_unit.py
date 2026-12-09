@@ -1619,6 +1619,9 @@ class Skill(unittest.TestCase):
         self.assertRegex(fm, r"(?m)^\s+version: \d+\.\d+\.\d+$")
         cases = json.loads((KIT / "skills/quality-adoption/evals/cases.json").read_text())
         self.assertGreaterEqual(len(cases["cases"]), 3)
+        version = re.search(r"(?m)^\s+version: (\S+)$", fm)
+        assert version is not None
+        self.assertEqual(cases["skill_version"], version.group(1), "cases.json and SKILL.md disagree")
 
 
 if __name__ == "__main__":
