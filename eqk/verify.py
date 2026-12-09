@@ -191,9 +191,11 @@ def run_check(
         return r
 
     exe, source = resolve_tool(check["tool"], root, repo_tools)
+    own = None
     if not repo_tools:
         _, own = resolve_tool(check["tool"], root)
-        if own and own != "PATH":
+        own = own if own != "PATH" else None
+        if own:
             r["limitations"].append(f"the repository's own {check['tool']} ({own}) was not used: --no-repo-tools")
         if check["tool"] == "npm":  # E-3: npm adds the repository's tools to the script's PATH itself
             r["limitations"].append(
@@ -202,8 +204,12 @@ def run_check(
             )
     if exe is None:
         r["execution_status"] = "unavailable"
+        where = "repo .venv/venv, node_modules/.bin or PATH"
+        if not repo_tools:  # E-4: say where eqk looked, not where it did not
+            skipped = "; the repository's own copy was not used" if own else ""
+            where = f"PATH outside the repository (--no-repo-tools{skipped})"
         r["summary"]["errors"].append(
-            f"tool '{check['tool']}' not found in repo .venv/venv, node_modules/.bin or PATH; "
+            f"tool '{check['tool']}' not found in {where}; "
             f"eqk does not install tools. Install: {check.get('install_hint', 'n/a')}"
         )
         r["limitations"].append("check could not run; result unknown")

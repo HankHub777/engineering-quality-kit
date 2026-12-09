@@ -908,6 +908,11 @@ class NoRepoTools(TempRepo):
         self.assertEqual(check["execution_status"], "unavailable")
         self.assertIn("the repository's own ruff (repo-venv) was not used: --no-repo-tools", check["limitations"])
         self.assertTrue(any(x.startswith("--no-repo-tools:") for x in report["limitations"]))
+        self.assertIn(
+            "tool 'ruff' not found in PATH outside the repository (--no-repo-tools; the repository's own copy "
+            "was not used)",
+            check["summary"]["errors"][0],
+        )
 
     def test_npm_scripts_still_use_node_modules(self) -> None:
         """E-3: the report must not claim that node_modules tools are out of the test script's reach."""
