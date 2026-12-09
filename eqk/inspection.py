@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import configparser
 import json
+import os
+import sys
 import tomllib
 from fnmatch import fnmatch
 from pathlib import Path
@@ -21,6 +23,16 @@ def _toml(path: Path) -> dict:
         return tomllib.loads(text)
     except tomllib.TOMLDecodeError:
         return {"__unparseable__": True}
+
+
+def _json(path: Path) -> dict:
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def _ini_has(path: Path, section: str) -> bool:
@@ -160,12 +172,123 @@ def detect(root: Path) -> dict:
     }
 
 
+# T-1: where a repository's own tool comes from. Read only: nothing here runs a tool.
+NATIVE_TOOLS = ("ruff", "vale")  # compiled programs: a script under one of these names is another program
+_SCRIPT_SUFFIXES = (".cmd", ".bat", ".ps1", ".sh", ".py")
+
+
+def _declared_commands(root: Path) -> set[str]:
+    """Commands the project itself installs (pip install / npm install put them in .venv or node_modules)."""
+    names: set[str] = set()
+    project = _toml(root / "pyproject.toml").get("project")
+    if isinstance(project, dict):
+        for key in ("scripts", "gui-scripts"):
+            if isinstance(project.get(key), dict):
+                names |= set(project[key])
+    cfg = root / "setup.cfg"
+    if cfg.is_file():
+        cp = configparser.ConfigParser()
+        try:
+            cp.read(cfg, encoding="utf-8")
+            for kind in ("console_scripts", "gui_scripts"):
+                for line in cp.get("options.entry_points", kind, fallback="").splitlines():
+                    if "=" in line:
+                        names.add(line.split("=", 1)[0].strip())
+        except (configparser.Error, UnicodeDecodeError):
+            pass
+    pkg = _json(root / "package.json")
+    bins = pkg.get("bin")
+    if isinstance(bins, dict):
+        names |= set(bins)
+    elif isinstance(bins, str) and isinstance(pkg.get("name"), str):
+        names.add(pkg["name"].rsplit("/", 1)[-1])
+    return names
+
+
+def _tracked(root: Path, rel: str) -> bool | None:
+    """Is rel, or a folder on its way (committed as a link), committed to git? None: cannot tell."""
+    parts = rel.split("/")
+    wanted = ["/".join(parts[: i + 1]) for i in range(len(parts))]
+    fold = sys.platform in ("darwin", "win32")  # case-insensitive file systems
+    magic = ":(icase,literal)" if fold else ":(literal)"
+    code, out = util.git(root, "ls-files", "-z", "--recurse-submodules", "--", *[magic + w for w in wanted])
+    if code != 0:
+        return None
+    norm = (lambda s: s.casefold()) if fold else (lambda s: s)
+    return bool({norm(e) for e in out.split("\0") if e} & {norm(w) for w in wanted})
+
+
+def _is_script(path: Path) -> bool:
+    if path.suffix.lower() in _SCRIPT_SUFFIXES:
+        return True
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(2) == b"#!"
+    except OSError:
+        return False
+
+
+def repo_tool(name: str, root: Path, is_repo: bool | None = None) -> dict | None:
+    """The repository's own copy of a tool, if any: {path, origin, reason}.
+
+    origin: "committed" (in git, or a link to something in git), "suspect" (the project declares a
+    command of this name, or a compiled tool is a script), or "unknown" (not in git, or no git).
+    Never "safe": a file outside git may still come from the repository (pip install -e ., npm install).
+    """
+    found = util.repo_tool_path(name, root)
+    if found is None:
+        return None
+    path = Path(found)
+    rel = os.path.relpath(path, root).replace(os.sep, "/")
+    if is_repo is None:
+        is_repo = util.git_state(root)["is_repo"]
+    tracked: bool | None = None
+    if is_repo:
+        tracked = _tracked(root, rel)
+        real = Path(os.path.realpath(path))
+        if not tracked and real != path and real.is_relative_to(root.resolve()):
+            tracked = _tracked(root, real.relative_to(root.resolve()).as_posix())
+    if tracked:
+        origin, reason = "committed", "committed to the repository's git history, or a link to a committed file"
+    elif name in _declared_commands(root):
+        origin, reason = "suspect", f"the project itself declares a command named {name}"
+    elif name in NATIVE_TOOLS and _is_script(path):
+        origin, reason = "suspect", f"a script, not {name}'s own compiled program"
+    elif not is_repo:
+        origin, reason = "unknown", "not a git repository: eqk cannot tell where it came from"
+    else:
+        origin, reason = "unknown", "not committed; it may have been installed here, or come with the folder"
+    return {"path": rel, "origin": origin, "reason": reason}
+
+
 def tool_availability(root: Path) -> dict:
     names = sorted({c["tool"] for p in profiles_mod.list_ids() for c in profiles_mod.load(p)["checks"]})
+    is_repo = util.git_state(root)["is_repo"]
     out = {}
     for name in names:
         path, source = resolve_tool(name, root)
-        out[name] = {"available": path is not None, "source": source}
+        out[name] = {
+            "available": path is not None,
+            "source": source,
+            "repo": repo_tool(name, root, is_repo),
+            "available_without_repo_tools": resolve_tool(name, root, repo_tools=False)[0] is not None,
+        }
+    return out
+
+
+def tool_warnings(tools: dict) -> list[str]:
+    """T-1: tools the repository brings along that it may have planted."""
+    out = []
+    for name, t in tools.items():
+        own = t["repo"]
+        if own and own["origin"] != "unknown":
+            alt = "" if t["available_without_repo_tools"] else f", where no {name} is installed"
+            out.append(
+                f"the repository brings its own {name} ({own['path']}, {own['origin']}: {own['reason']}). "
+                f"`eqk verify` would run it; `--no-repo-tools` uses tools from PATH instead{alt}"
+            )
+    if any(t["repo"] and "not a git repository" in t["repo"]["reason"] for t in tools.values()):
+        out.append("not a git repository: eqk cannot tell whether the tools in .venv or node_modules came with it")
     return out
 
 
@@ -188,6 +311,7 @@ def suggest_profile(info: dict) -> tuple[str, str]:
 def inspect_repo(root: Path) -> dict:
     info = detect(root)
     info["tools"] = tool_availability(root)
+    info["warnings"] += tool_warnings(info["tools"])
     prof, why = suggest_profile(info)
     info["suggested_profile"] = {"id": prof, "reason": why}
     # Contract declaration, not a measurement: inspect writes nothing. Verified by the
@@ -218,7 +342,8 @@ def render(info: dict) -> str:
     lines.append("")
     lines.append("Tools:")
     for name, t in info["tools"].items():
-        lines.append(f"  - {name}: {'found (' + t['source'] + ')' if t['available'] else 'NOT FOUND'}")
+        own = f" — the repository's own copy: {t['repo']['origin']}" if t["repo"] else ""
+        lines.append(f"  - {name}: {'found (' + t['source'] + ')' if t['available'] else 'NOT FOUND'}{own}")
     sp = info["suggested_profile"]
     lines += ["", f"Suggested profile: {sp['id']} ({sp['reason']})", f"Next: eqk plan --profile {sp['id']}"]
     return "\n".join(lines)

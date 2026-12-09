@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -930,6 +931,125 @@ class RuffNotes(TempRepo):
         self.assertIn("the repository has no ruff config", " ".join(self.lint()["limitations"]))
         (self.root / "ruff.toml").write_text("")
         self.assertNotIn("no ruff config", " ".join(self.lint()["limitations"]))
+
+
+def fake_tool(root: Path, name: str, folder: str = ".venv") -> Path:
+    """A tool in the repository's own environment: a shell script on POSIX, a .cmd on Windows."""
+    sub = "Scripts" if sys.platform == "win32" and folder != "node_modules" else "bin"
+    d = root / folder / (".bin" if folder == "node_modules" else sub)
+    d.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        tool = d / f"{name}.cmd"
+        tool.write_text("@exit /b 0\r\n")
+    else:
+        tool = d / name
+        tool.write_text("#!/bin/sh\nexit 0\n")
+        tool.chmod(0o755)
+    return tool
+
+
+class RepoToolOrigin(TempRepo):
+    """T-1: inspect says where each of the repository's own tools comes from, for every tool."""
+
+    def git(self, *args: str) -> None:
+        subprocess.run(
+            ["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", *args],
+            cwd=self.root,
+            check=True,
+            capture_output=True,
+        )
+
+    def setUp(self) -> None:
+        super().setUp()
+        if not inspection.util._git_exe():
+            self.skipTest("needs git")  # CI has git everywhere
+        (self.root / "a.py").write_text("x = 1\n")
+        self.git("init", "-q")
+
+    def origin(self, name: str) -> dict:
+        return inspection.inspect_repo(self.root)["tools"][name]
+
+    def test_committed_tool(self) -> None:
+        fake_tool(self.root, "pytest")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        t = self.origin("pytest")
+        self.assertEqual(t["repo"]["origin"], "committed")
+        warnings = " ".join(inspection.inspect_repo(self.root)["warnings"])
+        self.assertIn("the repository brings its own pytest", warnings)
+        self.assertIn("--no-repo-tools", warnings)
+
+    def test_untracked_tool_is_unknown_and_not_warned(self) -> None:
+        (self.root / ".gitignore").write_text(".venv/\n")
+        fake_tool(self.root, "pytest")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        self.assertEqual(self.origin("pytest")["repo"]["origin"], "unknown")
+        self.assertNotIn("brings its own", " ".join(inspection.inspect_repo(self.root)["warnings"]))
+
+    def test_project_declares_a_tool_name(self) -> None:
+        (self.root / "pyproject.toml").write_text('[project]\nname = "x"\n[project.scripts]\nmypy = "x:main"\n')
+        (self.root / "package.json").write_text(json.dumps({"name": "@a/tsc", "bin": "cli.js"}))
+        fake_tool(self.root, "mypy")
+        fake_tool(self.root, "tsc", "node_modules")
+        for name in ("mypy", "tsc"):
+            with self.subTest(name=name):
+                t = self.origin(name)
+                self.assertEqual(t["repo"]["origin"], "suspect", t)
+                self.assertIn(f"declares a command named {name}", t["repo"]["reason"])
+
+    def test_compiled_tool_that_is_a_script(self) -> None:
+        fake_tool(self.root, "ruff")
+        self.assertIn("a script, not ruff's own compiled program", self.origin("ruff")["repo"]["reason"])
+
+    def test_link_to_a_committed_file(self) -> None:
+        target = fake_tool(self.root, "pytest", "tools-venv")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        (self.root / ".venv").mkdir()
+        symlink_or_skip(self, target.parent, self.root / ".venv" / target.parent.name)
+        self.assertEqual(self.origin("pytest")["repo"]["origin"], "committed")
+
+    def test_committed_folder_link(self) -> None:
+        target = fake_tool(self.root, "pytest", "tools-venv")
+        symlink_or_skip(self, self.root / "tools-venv", self.root / ".venv")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        self.assertEqual(self.origin("pytest")["repo"]["origin"], "committed")
+        self.assertTrue(target.exists())
+
+    def test_case_differs_from_git(self) -> None:
+        if sys.platform not in ("darwin", "win32"):
+            self.skipTest("needs Windows or macOS (case-insensitive files)")
+        fake_tool(self.root, "pytest", ".VENV")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        self.assertEqual(self.origin("pytest")["repo"]["origin"], "committed")
+
+    def test_not_a_git_repository(self) -> None:
+        shutil.rmtree(self.root / ".git")
+        fake_tool(self.root, "pytest")
+        t = self.origin("pytest")
+        self.assertEqual(t["repo"]["origin"], "unknown")
+        self.assertIn("not a git repository", " ".join(inspection.inspect_repo(self.root)["warnings"]))
+
+    def test_inspect_runs_no_tool(self) -> None:
+        marker = self.base / "ran.txt"
+        tool = fake_tool(self.root, "ruff")
+        if sys.platform == "win32":
+            tool.write_text(f'@echo ran>> "{marker}"\r\n@exit /b 0\r\n')
+        else:
+            tool.write_text(f"#!/bin/sh\necho ran >> '{marker}'\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        inspection.inspect_repo(self.root)
+        self.assertFalse(marker.exists())
+
+    def test_without_repo_tools_alternative(self) -> None:
+        fake_tool(self.root, "pytest")
+        with mock.patch.dict(os.environ, {"PATH": str(self.base / "empty")}):
+            t = self.origin("pytest")
+        self.assertEqual((t["available"], t["available_without_repo_tools"]), (True, False))
 
 
 class NoRepoTools(TempRepo):
