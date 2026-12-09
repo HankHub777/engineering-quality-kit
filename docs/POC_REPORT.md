@@ -6,7 +6,7 @@ tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 
 Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 
-**Result: 136 tests, 131 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
+**Result: 139 tests, 134 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
 5 skips are the "needs Windows …" tests; they run on the Windows CI jobs.
 
 ## Acceptance criteria
@@ -267,6 +267,9 @@ Found while deciding S-5 (round 4, step 4) and in two independent reviews.
 | E-4 | A missing tool was reported as "not found in repo .venv … or PATH" next to "the repository's own copy was not used" | the error names where eqk looked | `NoRepoTools` |
 | E-5 | A failure caused by packages only in the repository's environment looked like a code failure | the check's limitation says a failure can come from that | `NoRepoTools` |
 | G-11 | `tool.python` was null when pip wrote its `/bin/sh` wrapper for a path with spaces | quoted paths are read whole | `ToolPython` |
+| E-6 | Without a ruff config in the repository, ruff used a parent folder's or the user's own; the report did not say | limitation on `py.lint` and `py.format` | `RuffNotes` |
+| E-7 | A ruff config's `extend` could lead outside the repository unnoticed | `inspect` follows the chain and warns (also in `plan` and verify's limitations) | `RuffNotes` |
+| E-8 | A "ruff" that is a Python script (as in the eval's crafted repository) looked like ruff | limitation naming its Python and source | `RuffNotes` |
 
 `inspect --json` and `plan --json` are unchanged. Windows launchers are parsed only in a unit test
 here; CI shows whether pip's launchers there give a version.

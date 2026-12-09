@@ -71,7 +71,7 @@ test_apply_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.tes
 test_normal_adopted_repo_is_safe (tests.test_unit.QualityDirSymlinks.test_normal_adopted_repo_is_safe) ... ok
 test_revert_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.test_revert_refuses_symlinked_quality_dir) ... ok
 test_verify_refuses_symlinked_report (tests.test_unit.QualityDirSymlinks.test_verify_refuses_symlinked_report) ... kept    .quality (link to ../victim; not followed)
-kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-mmv1w0p8/victim/applied.json, behind a link; eqk does not delete it)
+kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-jyr1g9by/victim/applied.json, behind a link; eqk does not delete it)
 Not finished: .quality is or contains a link. The repository may have been crafted to make
 tools delete files elsewhere, or someone set the link up on purpose. Your choice:
   - leave it as it is
@@ -100,6 +100,9 @@ test_remove_links_can_be_repeated_after_a_locked_file (tests.test_unit.RevertWit
 R-13 ... ok
 test_remove_links_is_offered_only_when_it_can_work (tests.test_unit.RevertWithLinks.test_remove_links_is_offered_only_when_it_can_work)
 R-16 ... ok
+test_extend_outside (tests.test_unit.RuffNotes.test_extend_outside) ... ok
+test_no_config (tests.test_unit.RuffNotes.test_no_config) ... ok
+test_ruff_that_is_a_python_script (tests.test_unit.RuffNotes.test_ruff_that_is_a_python_script) ... ok
 test_killed_child_is_reaped_after_give_up (tests.test_unit.RunCheckProcesses.test_killed_child_is_reaped_after_give_up)
 R-6: after the N-8 give-up path the SIGKILLed direct child must not stay a zombie. ... ok
 test_setsid_descendant_holding_pipe_does_not_hang (tests.test_unit.RunCheckProcesses.test_setsid_descendant_holding_pipe_does_not_hang) ... ok
@@ -174,7 +177,7 @@ test_lazy_fetch_of_a_partial_clone (tests.test_acceptance.UntrustedGitData.test_
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 136 tests in 36.717s
+Ran 139 tests in 36.799s
 
 OK (skipped=5)
 unittest exit=0
