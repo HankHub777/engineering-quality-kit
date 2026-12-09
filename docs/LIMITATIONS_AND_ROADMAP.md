@@ -20,8 +20,11 @@
   `"eslintConfig"` key in `package.json` is not detected (so `ts.lint` stays
   `not_applicable`).
 - Skill evals were run once per case and skill version, against one model, and scored by that same
-  model ([0.1.3](reviews/skill-evals/2026-12/README.md),
-  [0.1.4](reviews/skill-evals/2026-12-skill-0.1.4/README.md)); this is not a success rate.
+  model, then blind by two more evaluators ([agreement](reviews/skill-evals/2026-12-blind/README.md));
+  runs: [0.1.3](reviews/skill-evals/2026-12/README.md),
+  [0.1.4](reviews/skill-evals/2026-12-skill-0.1.4/README.md),
+  [0.1.5](reviews/skill-evals/2026-12-skill-0.1.5/README.md), two cases only,
+  [0.1.6](reviews/skill-evals/2026-12-skill-0.1.6/README.md), four cases only); this is not a success rate.
 - `eqk inspect` and `eqk plan` follow a symlinked `.quality` without a warning (read only; `apply` and
   `verify` refuse it, and `revert` does not delete through it).
 - `revert` removes a scaffolded file (`ruff.toml`, `.markdownlint.jsonc`) only if it matches this eqk
