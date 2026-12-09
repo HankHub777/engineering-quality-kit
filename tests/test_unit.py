@@ -862,6 +862,41 @@ class ToolPython(TempRepo):
         )
 
 
+@unittest.skipIf(sys.platform == "win32", "a script tool needs a shebang")
+class NoRepoTools(TempRepo):
+    """E-1: verify --no-repo-tools does not run the tools a repository brings along."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        (self.root / "a.py").write_text("x = 1\n")
+        ruff = self.root / ".venv/bin/ruff"
+        ruff.parent.mkdir(parents=True)
+        marker = self.base / "executed.txt"
+        ruff.write_text(f"#!/bin/sh\necho ran >> '{marker}'\nexit 0\n")
+        ruff.chmod(0o755)
+        self.marker = marker
+
+    def run_verify(self, *args: str) -> dict:
+        argv = ["verify", "--profile", "minimal", "--only", "py.lint", "--out", str(self.base / "out"), "--json"]
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out, mock.patch("sys.stderr", new=io.StringIO()):
+            cli.main([*argv, *args, str(self.root)])
+        return json.loads(out.getvalue())
+
+    def test_repo_tool_used_by_default(self) -> None:
+        check = self.run_verify()["checks"][0]
+        self.assertEqual(check["tool"]["source"], "repo-venv")
+        self.assertTrue(self.marker.exists())
+
+    def test_repo_tool_not_used(self) -> None:
+        with mock.patch.dict(os.environ, {"PATH": str(self.base / "empty")}):
+            report = self.run_verify("--no-repo-tools")
+        check = report["checks"][0]
+        self.assertFalse(self.marker.exists(), "the repository's ruff ran")
+        self.assertEqual(check["execution_status"], "unavailable")
+        self.assertIn("the repository's own ruff (repo-venv) was not used: --no-repo-tools", check["limitations"])
+        self.assertTrue(any(x.startswith("--no-repo-tools:") for x in report["limitations"]))
+
+
 class VerifyReadsConfigSafely(TempRepo):
     """R-3: verify reads .quality/eqk.json only through a safe .quality, even with --out."""
 

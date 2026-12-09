@@ -166,9 +166,12 @@ _REPO_TOOL_DIRS = (
 )
 
 
-def resolve_tool(name: str, root: Path) -> tuple[str | None, str | None]:
-    """Find a tool: repo-local environments first, then PATH. Never installs anything."""
-    for sub, label in _REPO_TOOL_DIRS:
+def resolve_tool(name: str, root: Path, repo_tools: bool = True) -> tuple[str | None, str | None]:
+    """Find a tool: repo-local environments first (unless repo_tools is False), then PATH.
+
+    Never installs anything.
+    """
+    for sub, label in _REPO_TOOL_DIRS if repo_tools else ():
         found = _find_in(name, [str(root / sub)])
         if found:
             return found, label

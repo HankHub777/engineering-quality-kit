@@ -165,7 +165,15 @@ def _communicate(p: subprocess.Popen[str], timeout: float) -> tuple[str, str]:
 
 
 def run_check(
-    check: dict, root: Path, info: dict, out_dir: Path, run_id: str, skip: set[str], only: set[str] | None, timeout: int
+    check: dict,
+    root: Path,
+    info: dict,
+    out_dir: Path,
+    run_id: str,
+    skip: set[str],
+    only: set[str] | None,
+    timeout: int,
+    repo_tools: bool = True,
 ) -> dict:
     r = _blank(check, check["gate"])
     applicable, why = check_applicability(check, info)
@@ -177,7 +185,11 @@ def run_check(
         r["limitations"].append("not run: excluded by --skip/--only; this is NOT a pass")
         return r
 
-    exe, source = resolve_tool(check["tool"], root)
+    exe, source = resolve_tool(check["tool"], root, repo_tools)
+    if not repo_tools:
+        _, own = resolve_tool(check["tool"], root)
+        if own and own != "PATH":
+            r["limitations"].append(f"the repository's own {check['tool']} ({own}) was not used: --no-repo-tools")
     if exe is None:
         r["execution_status"] = "unavailable"
         r["summary"]["errors"].append(
@@ -351,6 +363,7 @@ def verify(
     only: set[str] | None = None,
     out: Path | None = None,
     timeout: int = 900,
+    repo_tools: bool = True,
 ) -> tuple[dict, Path]:
     cfg_path = root / CONFIG
     limitations: list[str] = []
@@ -395,7 +408,12 @@ def verify(
         limitations.append("not a git repository: no commit identifies the verified content")
 
     run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + secrets.token_hex(3)
-    checks = [run_check(c, root, info, out, run_id, skip or set(), only, timeout) for c in prof["checks"]]
+    if not repo_tools:
+        limitations.append(
+            "--no-repo-tools: tools in the repository's .venv, venv and node_modules were not used; "
+            "the tests, tool plugins and configs that run code still come from the repository"
+        )
+    checks = [run_check(c, root, info, out, run_id, skip or set(), only, timeout, repo_tools) for c in prof["checks"]]
     report = {
         "schema_version": SCHEMA_VERSION,
         "run_id": run_id,
