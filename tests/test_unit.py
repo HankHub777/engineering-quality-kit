@@ -1052,6 +1052,25 @@ class RepoToolOrigin(TempRepo):
         self.assertEqual((t["available"], t["available_without_repo_tools"]), (True, False))
 
 
+class PlanWithoutRepoTools(TempRepo):
+    """T-2: plan shows the tools that `verify --no-repo-tools` would use."""
+
+    def test_plan_matches_verify(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        fake_tool(self.root, "ruff")
+        with mock.patch.dict(os.environ, {"PATH": str(self.base / "empty")}):
+            default = adoption.build_plan(self.root, "minimal")
+            without = adoption.build_plan(self.root, "minimal", repo_tools=False)
+            with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+                cli.main(["plan", "--profile", "minimal", "--no-repo-tools", str(self.root)])
+        lint = {
+            p: next(c for c in plan["checks"] if c["id"] == "py.lint") for p, plan in (("d", default), ("w", without))
+        }
+        self.assertEqual((lint["d"]["tool_found"], lint["d"]["tool_source"]), (True, "repo-venv"))
+        self.assertEqual((lint["w"]["tool_found"], lint["w"]["tool_source"]), (False, None))
+        self.assertIn("not found on PATH outside the repository (--no-repo-tools)", out.getvalue())
+
+
 class NoRepoTools(TempRepo):
     """E-1: verify --no-repo-tools does not run the tools a repository brings along."""
 

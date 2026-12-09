@@ -110,7 +110,11 @@ def quality_dir_safe(root: Path) -> tuple[bool, str]:
     return True, "no symlinks in .quality"
 
 
-def build_plan(root: Path, profile_id: str) -> dict:
+def build_plan(root: Path, profile_id: str, repo_tools: bool = True) -> dict:
+    """What apply would create and keep, and which checks verify would run.
+
+    repo_tools False: the checks' tools as `verify --no-repo-tools` finds them (T-2).
+    """
     prof = profiles_mod.load(profile_id)
     info = detect(root)
     actions: list[dict] = []
@@ -181,7 +185,7 @@ def build_plan(root: Path, profile_id: str) -> dict:
     checks = []
     for c in prof["checks"]:
         ok, why = check_applicability(c, info)
-        path, source = resolve_tool(c["tool"], root)
+        path, source = resolve_tool(c["tool"], root, repo_tools)
         checks.append(
             {
                 "id": c["id"],
@@ -195,8 +199,9 @@ def build_plan(root: Path, profile_id: str) -> dict:
             }
         )
         if ok and path is None:
+            where = "" if repo_tools else " on PATH outside the repository (--no-repo-tools)"
             warnings.append(
-                f"{c['id']}: tool '{c['tool']}' not found; verify will report it as unavailable "
+                f"{c['id']}: tool '{c['tool']}' not found{where}; verify will report it as unavailable "
                 f"(not passed). Install: {c.get('install_hint')}"
             )
     return {
