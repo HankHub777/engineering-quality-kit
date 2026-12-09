@@ -1,12 +1,12 @@
 # P0 PoC report
 
-Run: 2026-12-08 (after `revert` with links and forged records, eqk 0.1.1; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
+Run: 2026-12-09 (after report schema 0.2, eqk 0.2.0; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
 tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 [poc-evidence/environment.txt](poc-evidence/environment.txt).
 
 Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 
-**Result: 126 tests, 121 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
+**Result: 133 tests, 128 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
 5 skips are the "needs Windows …" tests; they run on the Windows CI jobs.
 
 ## Acceptance criteria
@@ -21,7 +21,7 @@ Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 | AC-6 | Un-run tests are not reported as passed | `--skip py.test` → `not_run/unknown`, overall `incomplete`, exit 2; zero tests collected → `executed/unknown`; [02-incomplete-skipped.txt](poc-evidence/02-incomplete-skipped.txt) | ✅ verified |
 | AC-7 | Tool unavailability is reported clearly | PATH without tools → `unavailable/unknown` + install hint, overall `incomplete`; [03-incomplete-unavailable.txt](poc-evidence/03-incomplete-unavailable.txt) | ✅ verified |
 | AC-8 | Adoption can be disabled / reverted | `revert` restores a byte-identical tree with empty `git status --ignored`; human-edited files are kept; [05-revert.txt](poc-evidence/05-revert.txt) | ✅ verified |
-| AC-9 | Structured JSON report | Every acceptance run validated against `schema/quality-result.v0.1.schema.json` (jsonschema) + invariant checker; no absolute paths or home dir in reports | ✅ verified |
+| AC-9 | Structured JSON report | Every acceptance run validated against `schema/quality-result.v0.2.schema.json` (v0.1 until eqk 0.1.1) (jsonschema) + invariant checker; no absolute paths or home dir in reports | ✅ verified |
 | AC-10 | A second project reuses the flow without redesign | Same CLI and profiles used unchanged across 4 example repos (2 Python, 1 TS, 1 docs) | ✅ verified |
 | — | Kit tests itself | eqk verifies its own repo with `python-data`: pass, including format and mypy ([06-self-check.txt](poc-evidence/06-self-check.txt)) | ✅ verified |
 
@@ -255,6 +255,16 @@ Found while deciding S-5 (round 4, step 4) and in two independent reviews.
 | R-15 | Content checks made unedited files from an earlier eqk version unremovable once a template changed (found by code review; no template has changed yet) | yes, by test | hashes of earlier content in `adoption.EARLIER_CONTENT`; a pin test fails when content changes without one; any PEP 440 version in `eqk.json` | `EarlierContent`, `TemplatePins` |
 | R-16 | With a link and an edited file, `revert` offered `--remove-links`, which then refused | yes | it says to deal with the edited or locked files first | `RevertWithLinks` |
 | D-8 | `plan --json` keep actions held section labels and `package.json`'s test script text in `path` (from D-1) | yes | `path` is the file; sections in the reason, no script text | `PlanKeepPaths`, AC-2 |
+
+## Report schema 0.2 and `--no-repo-tools` (eqk 0.2.0)
+
+| ID | Problem | Change | Test |
+|---|---|---|---|
+| G-4 | The report showed only the tool's version, so a run on the wrong Python could be reported as `pass` | `tool.python` in schema 0.2; a mismatch with `.python-version` is a check limitation | `ToolPython` |
+| E-1 | No way to keep a repository's own tools (for example a committed `.venv/bin/ruff`) from running | `verify --no-repo-tools`: tools from `PATH` only, stated in the limitations | `NoRepoTools` |
+
+`inspect --json` and `plan --json` are unchanged. Windows launchers are parsed only in a unit test
+here; CI shows whether pip's launchers there give a version.
 
 ## Not verified (honest gaps)
 

@@ -1,17 +1,17 @@
 {
-  "schema_version": "0.1",
-  "run_id": "20261208T030636Z-73fe7b",
-  "generated_at": "2026-12-08T03:06:36Z",
+  "schema_version": "0.2",
+  "run_id": "20261209T063903Z-b55227",
+  "generated_at": "2026-12-09T06:39:03Z",
   "producer": {
     "name": "eqk",
-    "version": "0.1.1"
+    "version": "0.2.0"
   },
   "project": {
-    "id": "proj-f4483e4bd9a5"
+    "id": "proj-317a08809996"
   },
   "git": {
     "is_repo": true,
-    "commit": "f9325d75780f439a0b90c0d67c0016b46b5c1cd2",
+    "commit": "ce066a27207795aadc333117bc3a1681b3f4bf31",
     "dirty": false
   },
   "profile": {
@@ -34,15 +34,16 @@
       "tool": {
         "name": "ruff",
         "version": "ruff 0.17.4",
-        "source": "PATH"
+        "source": "PATH",
+        "python": null
       },
       "gate": true,
       "execution_status": "executed",
       "result_status": "pass",
-      "started_at": "2026-12-08T03:06:36Z",
+      "started_at": "2026-12-09T06:39:03Z",
       "duration_ms": 8,
       "exit_code": 0,
-      "evidence_ref": "evidence/20261208T030636Z-73fe7b/py.lint.log",
+      "evidence_ref": "evidence/20261209T063903Z-b55227/py.lint.log",
       "summary": {
         "errors": [],
         "warnings": []
@@ -54,7 +55,8 @@
       "tool": {
         "name": "pytest",
         "version": null,
-        "source": null
+        "source": null,
+        "python": null
       },
       "gate": true,
       "execution_status": "not_run",
@@ -76,7 +78,8 @@
       "tool": {
         "name": "tsc",
         "version": null,
-        "source": null
+        "source": null,
+        "python": null
       },
       "gate": true,
       "execution_status": "not_run",
@@ -98,7 +101,8 @@
       "tool": {
         "name": "npm",
         "version": null,
-        "source": null
+        "source": null,
+        "python": null
       },
       "gate": true,
       "execution_status": "not_run",
@@ -120,15 +124,16 @@
       "tool": {
         "name": "ruff",
         "version": "ruff 0.17.4",
-        "source": "PATH"
+        "source": "PATH",
+        "python": null
       },
       "gate": false,
       "execution_status": "executed",
       "result_status": "pass",
-      "started_at": "2026-12-08T03:06:36Z",
+      "started_at": "2026-12-09T06:39:03Z",
       "duration_ms": 7,
       "exit_code": 0,
-      "evidence_ref": "evidence/20261208T030636Z-73fe7b/py.format.log",
+      "evidence_ref": "evidence/20261209T063903Z-b55227/py.format.log",
       "summary": {
         "errors": [],
         "warnings": []
@@ -140,15 +145,16 @@
       "tool": {
         "name": "mypy",
         "version": "mypy 2.4.1 (compiled: yes)",
-        "source": "PATH"
+        "source": "PATH",
+        "python": "3.12.10"
       },
       "gate": false,
       "execution_status": "executed",
       "result_status": "pass",
-      "started_at": "2026-12-08T03:06:36Z",
+      "started_at": "2026-12-09T06:39:03Z",
       "duration_ms": 65,
       "exit_code": 0,
-      "evidence_ref": "evidence/20261208T030636Z-73fe7b/py.types.log",
+      "evidence_ref": "evidence/20261209T063903Z-b55227/py.types.log",
       "summary": {
         "errors": [],
         "warnings": []

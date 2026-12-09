@@ -812,3 +812,17 @@ A code review of the whole stack found three defects; each is fixed on the PR th
 | D-8 | #18 | D-1 put labels such as `pyproject.toml [tool.ruff]` and the text of `package.json`'s test script in a keep action's `path` (`plan --json`) | `path` is the file; sections go in the reason, the script's text nowhere |
 
 The eval rerun with skill 0.1.7 (step 4e) ran before D-8, with plan output in the old form.
+
+## Step 4g — schema 0.2: what ran (eqk 0.2.0)
+
+The owner lifted the report schema freeze for the items about what a check actually ran. The
+content snapshot id and check config hash (roadmap P1) wait until a consumer needs them;
+`inspect --json` and `plan --json` stay frozen.
+
+| ID | Change |
+|---|---|
+| G-4 | schema 0.2: each check's `tool.python`; a mismatch with `.python-version` is a check limitation |
+| E-1 | `verify --no-repo-tools`: tools from `PATH` only; no report field, stated in the limitations |
+| R-15 (docs) | `LIMITATIONS_AND_ROADMAP.md` still described the template trap fixed by R-15 |
+
+Not changed: the skill. Rule 7 could offer `--no-repo-tools`; that needs the owner's decision.
