@@ -196,7 +196,10 @@ def run_check(
         _, own = resolve_tool(check["tool"], root)
         own = own if own != "PATH" else None
         if own:
-            r["limitations"].append(f"the repository's own {check['tool']} ({own}) was not used: --no-repo-tools")
+            r["limitations"].append(  # E-5: a failure here may be the environment, not the code
+                f"the repository's own {check['tool']} ({own}) was not used: --no-repo-tools; the tool from PATH "
+                "may not see packages installed in the repository's environment, so a failure can come from that"
+            )
         if check["tool"] == "npm":  # E-3: npm adds the repository's tools to the script's PATH itself
             r["limitations"].append(
                 "npm runs the test script with the repository's node_modules/.bin first on PATH; "

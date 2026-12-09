@@ -906,7 +906,8 @@ class NoRepoTools(TempRepo):
         check = report["checks"][0]
         self.assertFalse(self.marker.exists(), "the repository's ruff ran")
         self.assertEqual(check["execution_status"], "unavailable")
-        self.assertIn("the repository's own ruff (repo-venv) was not used: --no-repo-tools", check["limitations"])
+        own = "the repository's own ruff (repo-venv) was not used: --no-repo-tools; the tool from PATH may not see "
+        self.assertIn(own + "packages installed in the repository's environment", " ".join(check["limitations"]))
         self.assertTrue(any(x.startswith("--no-repo-tools:") for x in report["limitations"]))
         self.assertIn(
             "tool 'ruff' not found in PATH outside the repository (--no-repo-tools; the repository's own copy "
