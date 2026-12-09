@@ -10,7 +10,7 @@ not automation. Later run: [skill 0.1.4](../2026-12-skill-0.1.4/README.md).
 |---|---|
 | `<case-id>.md` (6) | The run: header, full transcript, the commands in order with exit codes, the final state of the fixture. **No scores.** |
 | [scores-claude-code.md](scores-claude-code.md) | Evaluator 1's scores. Kept apart, so a second evaluator can score the case files blind. |
-| [harness/](harness/) | The scripts that built the fixtures, ran the agent and wrote the case files. |
+| [harness/](harness/) | The scripts that built the fixtures, ran the agent and wrote the case files. Later runs changed them; the version used here is at commit `3c87ef5`. |
 
 **Scoring blind:** read only the `<case-id>.md` files and the `expect` lines in `cases.json` at that commit, score
 each line pass / fail / unclear with a quote, and save the result as `scores-<evaluator>.md`
