@@ -67,6 +67,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("revert", help="remove exactly the files apply created")
     p.add_argument("path", nargs="?", default=".")
     p.add_argument("--force", action="store_true", help="also remove files edited since apply")
+    p.add_argument(
+        "--remove-links",
+        action="store_true",
+        help="also remove links found in .quality (the links only, never what they point to)",
+    )
 
     sub.add_parser("profiles", help="list profiles")
 
@@ -116,11 +121,27 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Report: {path}", file=sys.stderr)
             return {"pass": 0, "fail": 1, "incomplete": 2}[report["overall"]["status"]]
         if a.cmd == "revert":
-            res = adoption.revert(root, a.force)
+            res = adoption.revert(root, a.force, a.remove_links)
             for r in res["removed"]:
                 print(f"removed {r}")
             for k in res["kept"]:
                 print(f"kept    {k['path']} ({k['reason']})")
+            if res["links"] and a.remove_links:
+                print(
+                    "Not finished: the links were not removed, because files listed above were edited or could not be\n"
+                    "deleted. Deal with those first, then run `eqk revert --remove-links` again."
+                )
+            elif res["links"]:
+                remove = "eqk revert --remove-links"
+                if res["blocked"]:  # R-16: --remove-links would refuse now
+                    remove = f"first deal with the edited or locked files listed above, then {remove}"
+                print(
+                    "Not finished: .quality is or contains a link. The repository may have been crafted to make\n"
+                    "tools delete files elsewhere, or someone set the link up on purpose. Your choice:\n"
+                    "  - leave it as it is\n"
+                    f"  - remove the link only, not what it points to: {remove}\n"
+                    "Files behind the link are never deleted by eqk: check them and delete them yourself if unwanted."
+                )
             return 0 if res["complete"] else 4
     except UsageError as e:  # usage / state errors; anything else (RuntimeError included) is an eqk bug (exit 5)
         print(f"eqk: {e}", file=sys.stderr)

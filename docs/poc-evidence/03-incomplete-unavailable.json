@@ -1,17 +1,17 @@
 {
   "schema_version": "0.1",
-  "run_id": "20261203T030133Z-6afacd",
-  "generated_at": "2026-12-03T03:01:33Z",
+  "run_id": "20261208T030312Z-dbbe9f",
+  "generated_at": "2026-12-08T03:03:12Z",
   "producer": {
     "name": "eqk",
-    "version": "0.1.0"
+    "version": "0.1.1"
   },
   "project": {
-    "id": "proj-110c89141f9d"
+    "id": "proj-a5fc03c52732"
   },
   "git": {
     "is_repo": true,
-    "commit": "89fc5fb3b794f384ef864cc223f2dc02b09d8a4d",
+    "commit": "ee5bae0a66bc39a32d49e1dc414f3f7d1250700d",
     "dirty": false
   },
   "profile": {
