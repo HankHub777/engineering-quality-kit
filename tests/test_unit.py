@@ -1045,6 +1045,16 @@ class RepoToolOrigin(TempRepo):
         inspection.inspect_repo(self.root)
         self.assertFalse(marker.exists())
 
+    def test_verify_names_a_committed_tool_it_ran(self) -> None:
+        """T-3"""
+        fake_tool(self.root, "ruff")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        report, _ = verify_mod.verify(self.root, "minimal", only={"py.lint"}, out=self.base / "out")
+        lint = next(c for c in report["checks"] if c["check_id"] == "py.lint")
+        self.assertIn("ran the repository's own ruff (", " ".join(lint["limitations"]))
+        self.assertIn(", committed: ", " ".join(lint["limitations"]))
+
     def test_without_repo_tools_alternative(self) -> None:
         fake_tool(self.root, "pytest")
         with mock.patch.dict(os.environ, {"PATH": str(self.base / "empty")}):
