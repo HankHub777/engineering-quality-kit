@@ -18,9 +18,9 @@ from . import __version__
 from . import profiles as profiles_mod
 from .adoption import CONFIG, QUALITY_DIR, check_applicability, quality_dir_safe
 from .inspection import detect
-from .util import UsageError, git_state, project_id, redact, resolve_tool
+from .util import UsageError, _find_in, _path_dirs, git_state, project_id, redact, resolve_tool
 
-SCHEMA_VERSION = "0.1"
+SCHEMA_VERSION = "0.2"
 MAX_SUMMARY_LINES = 15
 LOCATION_RE = re.compile(r"[\w./-]+\.\w+(:\d+(:\d+)?:|\(\d+,\d+\))")  # a.py:1:2:  /  a.ts(1,2)
 ERROR_HINTS = ("error", "fail", "found", "✖", "×", "mismatch", "would reformat")
@@ -56,6 +56,65 @@ def _tool_version(exe: str, root: Path) -> str | None:
     return redact(out[0], root)[:100] if out else None
 
 
+# How a Python program names its interpreter (G-4): a shebang, pip's /bin/sh wrapper for long
+# paths, or the shebang appended to a Windows launcher (.exe). Anything else: not determined.
+_SHEBANG_RE = re.compile(rb"#![ \t]*(\S+)(?:[ \t]+(\S+))?")
+_SH_EXEC_RE = re.compile(rb"'''exec' \"?([^\"\s]+)")
+_LAUNCHER_RE = re.compile(rb'#!"?([A-Za-z]:[\\/][^"\r\n]*?pythonw?\.exe)"?\r?\n', re.IGNORECASE)
+_PY_VERSION = "import sys; print('%d.%d.%d' % sys.version_info[:3])"
+
+
+def _interpreter(data: bytes) -> str | None:
+    """The Python interpreter named at the start of a tool's file, or None."""
+    if data.startswith(b"#!"):
+        m = _SHEBANG_RE.match(data.split(b"\n", 1)[0].rstrip(b"\r"))
+        if not m:
+            return None
+        prog, arg = m.group(1), m.group(2)
+        if prog.endswith(b"/env") and arg:
+            found = _find_in(arg.decode("utf-8", "replace"), _path_dirs())
+            return found if found and os.path.basename(found).startswith("python") else None
+        if prog in (b"/bin/sh", b"/bin/bash"):
+            sh = _SH_EXEC_RE.search(data[:4096])
+            prog = sh.group(1) if sh else b""
+        text = prog.decode("utf-8", "replace")
+        return text if os.path.basename(text).startswith("python") else None
+    m = _LAUNCHER_RE.search(data)
+    return m.group(1).decode("utf-8", "replace") if m else None
+
+
+def _tool_python(exe: str, root: Path) -> str | None:
+    """The Python version a tool runs on, or None if it is not a Python program or unknown."""
+    try:
+        if os.path.getsize(exe) > 4 * 1024 * 1024:  # a native binary (ruff), not a script or launcher
+            return None
+        with open(exe, "rb") as fh:
+            interp = _interpreter(fh.read())
+        if not interp or not os.path.isfile(interp):
+            return None
+        p = subprocess.run(
+            [interp, "-I", "-c", _PY_VERSION], cwd=root, capture_output=True, encoding="utf-8", timeout=30
+        )
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    out = p.stdout.strip()
+    return out if p.returncode == 0 and re.fullmatch(r"\d+\.\d+\.\d+", out) else None
+
+
+def _declared_python(root: Path) -> str | None:
+    """major.minor from .python-version, if the repository has one."""
+    f = root / ".python-version"
+    try:
+        if not f.is_file():  # not a FIFO or a device behind a link
+            return None
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            first = fh.read(200).strip().splitlines()
+    except OSError:
+        return None
+    m = re.match(r"(\d+\.\d+)(\.|$)", first[0]) if first else None
+    return m.group(1) if m else None
+
+
 def _tool_env(out_dir: Path) -> dict:
     """Keep known tool caches out of the repo tree (verify should leave no residue)."""
     env = dict(os.environ)
@@ -74,7 +133,7 @@ def _tool_env(out_dir: Path) -> dict:
 def _blank(check: dict, gate: bool) -> dict:
     return {
         "check_id": check["id"],
-        "tool": {"name": check["tool"], "version": None, "source": None},
+        "tool": {"name": check["tool"], "version": None, "source": None, "python": None},
         "gate": gate,
         "execution_status": "not_run",
         "result_status": "unknown",
@@ -127,7 +186,10 @@ def run_check(
         )
         r["limitations"].append("check could not run; result unknown")
         return r
-    r["tool"].update(version=_tool_version(exe, root), source=source)
+    r["tool"].update(version=_tool_version(exe, root), source=source, python=_tool_python(exe, root))
+    declared, py = _declared_python(root), r["tool"]["python"]
+    if declared and py and not (py + ".").startswith(declared + "."):
+        r["limitations"].append(f"ran on Python {py}; the repository's .python-version asks for {declared}")
 
     started = time.monotonic()
     r["started_at"] = _now()

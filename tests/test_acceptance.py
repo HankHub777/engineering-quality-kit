@@ -23,7 +23,7 @@ from pathlib import Path
 
 KIT = Path(__file__).resolve().parents[1]
 EXAMPLES = KIT / "examples"
-SCHEMA = json.loads((KIT / "schema/quality-result.v0.1.schema.json").read_text())
+SCHEMA = json.loads((KIT / "schema/quality-result.v0.2.schema.json").read_text())
 
 try:
     import jsonschema

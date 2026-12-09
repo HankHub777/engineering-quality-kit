@@ -801,6 +801,67 @@ class RevertWithLinks(TempRepo):
         self.assertTrue(os.path.lexists(self.root / "ruff.toml"))
 
 
+class ToolPython(TempRepo):
+    """G-4: the report says which Python a Python tool ran on."""
+
+    VERSION = ".".join(map(str, sys.version_info[:3]))
+
+    def tool(self, text: bytes, name: str = "tool") -> str:
+        exe = self.base / name
+        exe.write_bytes(text)
+        exe.chmod(0o755)
+        return str(exe)
+
+    def test_shebang_forms(self) -> None:
+        py = sys.executable.encode()
+        self.assertEqual(verify_mod._tool_python(self.tool(b"#!" + py + b"\nimport x\n"), self.root), self.VERSION)
+        wrapper = b"#!/bin/sh\n'''exec' \"" + py + b'" "$0" "$@"\n\' \'\'\'\nimport x\n'
+        self.assertEqual(verify_mod._tool_python(self.tool(wrapper), self.root), self.VERSION)
+        self.assertIsNone(verify_mod._tool_python(self.tool(b"#!/usr/bin/env node\n"), self.root))
+        self.assertIsNone(verify_mod._tool_python(self.tool(b"\x7fELF\x02\x01\x01binary"), self.root))
+        self.assertIsNone(verify_mod._tool_python(self.tool(b"#!/nonexistent/python3\n"), self.root))
+
+    def test_env_shebang_uses_path(self) -> None:
+        d = str(Path(sys.executable).parent)
+        with mock.patch.dict(os.environ, {"PATH": d}):
+            name = Path(sys.executable).name
+            if not name.startswith("python"):
+                self.skipTest(f"interpreter is named {name}")
+            self.assertEqual(
+                verify_mod._tool_python(self.tool(b"#!/usr/bin/env " + name.encode() + b"\n"), self.root),
+                self.VERSION,
+            )
+
+    def test_windows_launcher(self) -> None:
+        launcher = b"MZ\x90\x00...code...#!C:\\Users\\a b\\.venv\\Scripts\\python.exe\r\nPK\x03\x04zip"
+        self.assertEqual(verify_mod._interpreter(launcher), "C:\\Users\\a b\\.venv\\Scripts\\python.exe")
+        quoted = b'MZ...#!"C:\\x\\pythonw.exe"\nPK'
+        self.assertEqual(verify_mod._interpreter(quoted), "C:\\x\\pythonw.exe")
+
+    def test_declared_python(self) -> None:
+        f = self.root / ".python-version"
+        for text, want in (("3.13.2\n", "3.13"), ("3.12", "3.12"), ("pypy3.10\n", None), ("", None)):
+            with self.subTest(text=text):
+                f.write_text(text)
+                self.assertEqual(verify_mod._declared_python(self.root), want)
+
+    @unittest.skipIf(sys.platform == "win32", "a script tool needs a shebang")
+    def test_mismatch_is_a_limitation(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        (self.root / ".python-version").write_text("2.7\n")
+        bin_dir = self.root / ".venv/bin"
+        bin_dir.mkdir(parents=True)
+        ruff = bin_dir / "ruff"
+        ruff.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(0)\n")
+        ruff.chmod(0o755)
+        report, _ = verify_mod.verify(self.root, "minimal", only={"py.lint"}, out=self.base / "out")
+        check = next(c for c in report["checks"] if c["check_id"] == "py.lint")
+        self.assertEqual(check["tool"]["python"], self.VERSION)
+        self.assertIn(
+            f"ran on Python {self.VERSION}; the repository's .python-version asks for 2.7", check["limitations"]
+        )
+
+
 class VerifyReadsConfigSafely(TempRepo):
     """R-3: verify reads .quality/eqk.json only through a safe .quality, even with --out."""
 
