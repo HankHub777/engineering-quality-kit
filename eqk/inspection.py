@@ -90,6 +90,9 @@ def _ruff_extends_outside(root: Path, tool_tbl: dict) -> list[str]:
 
 
 def detect(root: Path) -> dict:
+    from .adoption import quality_dir_safe  # here: adoption imports this module
+
+    qdir_ok, qdir_why = quality_dir_safe(root)  # G-7: say so before apply or verify refuse
     files = walk_files(root)
     top = {f for f in files if "/" not in f}
     pyproject = _toml(root / "pyproject.toml")
@@ -147,7 +150,7 @@ def detect(root: Path) -> dict:
             _any(files, ".github/workflows/*.yml", ".github/workflows/*.yaml")
             + [f for f in (".gitlab-ci.yml", "azure-pipelines.yml", "Jenkinsfile") if f in top]
         ),
-        "eqk": [".quality/eqk.json"] if (root / ".quality/eqk.json").is_file() else [],
+        "eqk": [".quality/eqk.json"] if qdir_ok and (root / ".quality/eqk.json").is_file() else [],
     }
     warnings: list[str] = []
     if len(files) >= util.MAX_FILES:
@@ -157,6 +160,11 @@ def detect(root: Path) -> dict:
     if pkg.get("__unparseable__"):
         warnings.append("package.json could not be parsed; npm test script detection may be incomplete")
     warnings += _ruff_extends_outside(root, tool_tbl)
+    if not qdir_ok:
+        warnings.append(
+            f"{qdir_why}. `apply` and `verify` will refuse, and `revert` does not delete through it; "
+            "the repository may have been crafted to make tools write or delete elsewhere"
+        )
 
     return {
         "languages": languages,
