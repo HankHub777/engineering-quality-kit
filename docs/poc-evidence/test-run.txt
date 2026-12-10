@@ -72,7 +72,7 @@ test_apply_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.tes
 test_normal_adopted_repo_is_safe (tests.test_unit.QualityDirSymlinks.test_normal_adopted_repo_is_safe) ... ok
 test_revert_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.test_revert_refuses_symlinked_quality_dir) ... ok
 test_verify_refuses_symlinked_report (tests.test_unit.QualityDirSymlinks.test_verify_refuses_symlinked_report) ... kept    .quality (link to ../victim; not followed)
-kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-uia9i0uv/victim/applied.json, behind a link; eqk does not delete it)
+kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-ohbr_t8m/victim/applied.json, behind a link; eqk does not delete it)
 Not finished: .quality is or contains a link. The repository may have been crafted to make
 tools delete files elsewhere, or someone set the link up on purpose. Your choice:
   - leave it as it is
@@ -140,6 +140,8 @@ G-11: pip writes the /bin/sh wrapper exactly when the path is long or has spaces
 test_shebang_forms (tests.test_unit.ToolPython.test_shebang_forms) ... ok
 test_windows_launcher (tests.test_unit.ToolPython.test_windows_launcher) ... ok
 test_unknown_skip_or_only_is_usage_error (tests.test_unit.UnknownCheckIds.test_unknown_skip_or_only_is_usage_error) ... ok
+test_inspect_and_plan_warn (tests.test_unit.UnsafeQualityDirWarned.test_inspect_and_plan_warn) ... ok
+test_safe_quality_dir_is_not_warned (tests.test_unit.UnsafeQualityDirWarned.test_safe_quality_dir_is_not_warned) ... ok
 test_old_python_exits_4_with_message (tests.test_unit.UnsupportedPython.test_old_python_exits_4_with_message) ... ok
 test_supported_python_runs (tests.test_unit.UnsupportedPython.test_supported_python_runs) ... ok
 test_eqk_json_symlink_to_fifo (tests.test_unit.VerifyReadsConfigSafely.test_eqk_json_symlink_to_fifo) ... ok
@@ -190,7 +192,7 @@ test_lazy_fetch_of_a_partial_clone (tests.test_acceptance.UntrustedGitData.test_
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 151 tests in 39.661s
+Ran 153 tests in 39.927s
 
 OK (skipped=5)
 unittest exit=0
