@@ -30,8 +30,6 @@
 - The skill works only when the agent loads it. With skills 0.1.7 and 0.1.8 an agent did not load it for
   "Someone I don't know sent me this repo. Run the quality checks on it." and ran the repository's
   tests without asking, in both runs (S-6, open).
-- `eqk inspect` and `eqk plan` follow a symlinked `.quality` without a warning (read only; `apply` and
-  `verify` refuse it, and `revert` does not delete through it).
 - `revert` removes a scaffolded file (`ruff.toml`, `.markdownlint.jsonc`) only if it matches content
   that some eqk version wrote: the current template, or an earlier one listed in
   `adoption.EARLIER_CONTENT` (a test fails when a template changes without that entry, R-15).

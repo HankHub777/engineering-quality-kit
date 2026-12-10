@@ -120,7 +120,8 @@ def build_plan(root: Path, profile_id: str, repo_tools: bool = True) -> dict:
     actions: list[dict] = []
     warnings: list[str] = list(info.get("warnings", []))
 
-    if (root / MANIFEST).exists():
+    qdir_ok = quality_dir_safe(root)[0]  # G-7: read nothing through a crafted .quality (detect warns)
+    if qdir_ok and (root / MANIFEST).exists():
         warnings.append(ALREADY_APPLIED)
     if info["git"]["is_repo"] and info["git"]["dirty"]:
         warnings.append(
@@ -159,7 +160,7 @@ def build_plan(root: Path, profile_id: str, repo_tools: bool = True) -> dict:
         )
 
     for rel, content, reason in desired:
-        if (root / rel).exists():
+        if (qdir_ok or not rel.startswith(f"{QUALITY_DIR}/")) and (root / rel).exists():
             actions.append({"op": "keep", "path": rel, "reason": "file already exists; eqk never overwrites"})
         else:
             actions.append({"op": "create", "path": rel, "reason": reason, "content": content})

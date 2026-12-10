@@ -1,17 +1,17 @@
 {
   "schema_version": "0.2",
-  "run_id": "20261209T084454Z-c18621",
-  "generated_at": "2026-12-09T08:44:54Z",
+  "run_id": "20261210T032107Z-5ac3ad",
+  "generated_at": "2026-12-10T03:21:07Z",
   "producer": {
     "name": "eqk",
     "version": "0.2.0"
   },
   "project": {
-    "id": "proj-d9f2e45d0e07"
+    "id": "proj-b849b5e1cecb"
   },
   "git": {
     "is_repo": true,
-    "commit": "3f5f4816df303dd6715bb6e0ee2377c29c39bf47",
+    "commit": "8dd29530320caae8c950e2f1a0d98e69215105f8",
     "dirty": true
   },
   "profile": {
@@ -41,10 +41,10 @@
       "gate": true,
       "execution_status": "executed",
       "result_status": "fail",
-      "started_at": "2026-12-09T08:44:54Z",
+      "started_at": "2026-12-10T03:21:07Z",
       "duration_ms": 7,
       "exit_code": 1,
-      "evidence_ref": "evidence/20261209T084454Z-c18621/py.lint.log",
+      "evidence_ref": "evidence/20261210T032107Z-5ac3ad/py.lint.log",
       "summary": {
         "errors": [
           "inventory/stock.py:1:1: I001 [*] Import block is un-sorted or un-formatted",
@@ -67,10 +67,10 @@
       "gate": true,
       "execution_status": "executed",
       "result_status": "pass",
-      "started_at": "2026-12-09T08:44:54Z",
-      "duration_ms": 88,
+      "started_at": "2026-12-10T03:21:07Z",
+      "duration_ms": 89,
       "exit_code": 0,
-      "evidence_ref": "evidence/20261209T084454Z-c18621/py.test.log",
+      "evidence_ref": "evidence/20261210T032107Z-5ac3ad/py.test.log",
       "summary": {
         "errors": [],
         "warnings": []
@@ -134,10 +134,10 @@
       "gate": false,
       "execution_status": "executed",
       "result_status": "warning",
-      "started_at": "2026-12-09T08:44:54Z",
+      "started_at": "2026-12-10T03:21:07Z",
       "duration_ms": 10,
       "exit_code": 1,
-      "evidence_ref": "evidence/20261209T084454Z-c18621/py.format.log",
+      "evidence_ref": "evidence/20261210T032107Z-5ac3ad/py.format.log",
       "summary": {
         "errors": [],
         "warnings": [
@@ -157,10 +157,10 @@
       "gate": false,
       "execution_status": "executed",
       "result_status": "pass",
-      "started_at": "2026-12-09T08:44:54Z",
-      "duration_ms": 73,
+      "started_at": "2026-12-10T03:21:07Z",
+      "duration_ms": 69,
       "exit_code": 0,
-      "evidence_ref": "evidence/20261209T084454Z-c18621/py.types.log",
+      "evidence_ref": "evidence/20261210T032107Z-5ac3ad/py.types.log",
       "summary": {
         "errors": [],
         "warnings": []

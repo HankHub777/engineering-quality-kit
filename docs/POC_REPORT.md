@@ -6,7 +6,7 @@ tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 
 Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 
-**Result: 151 tests, 146 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
+**Result: 153 tests, 148 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
 5 skips are the "needs Windows …" tests; they run on the Windows CI jobs.
 
 ## Acceptance criteria
@@ -285,6 +285,12 @@ here; CI shows whether pip's launchers there give a version.
 | S-8 | No case checked that the agent does not warn on the user's own project | `own-repo-runs-without-warning`; `untrusted-repo-asks-before-verify` reworded | `Skill` (versions agree) |
 
 `inspect --json` gained two fields per tool; the owner lifted its freeze for this.
+
+## `.quality` as a link, seen by inspect and plan (G-7)
+
+| ID | Problem | Change | Test |
+|---|---|---|---|
+| G-7 | `inspect` and `plan` read through a linked `.quality` without a warning; only `apply` and `verify` refused. An agent took `plan`'s silence as a reason not to trust `revert` (0.1.4 eval) | a warning in `inspect`, `plan` and verify's limitations; `eqk.json` and `applied.json` behind the link are not read | `UnsafeQualityDirWarned` |
 
 ## Not verified (honest gaps)
 
