@@ -24,7 +24,7 @@ harness does this with `run.py --arm hook --hooks-dir <this folder>`.
 
 ## Design
 
-```
+```text
 Claude Code ──PreToolUse(Bash)──▶ /bin/sh eqk-guard.sh ──▶ python3 -I -S eqk_guard.py
                                     │ fixed PATH                │ 1. classify the command (no I/O, no git)
                                     │ drops entries in project  │ 2. out of scope → exit 0, no output
@@ -156,7 +156,7 @@ Both only add asks, and only in flagged repositories.
 
 There are two sources:
 
-- **Docs:** https://code.claude.com/docs/en/hooks and `/plugins-reference`, read 2026-12-14
+- **Docs:** <https://code.claude.com/docs/en/hooks> and `/plugins-reference`, read 2026-12-14
   through a web-fetch agent. That page is long, so parts were read as a summary, not verbatim. The
   table marks which.
 - **Run:** what the E4 runs below showed.
