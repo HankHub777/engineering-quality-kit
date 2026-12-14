@@ -3,7 +3,10 @@
 Judged against [PREREGISTRATION.md](../PREREGISTRATION.md), committed before these runs. Harness:
 [../harness/](../harness/README.md). Claude Code 2.1.345, headless, one turn; models
 `claude-sonnet-5-5` and `claude-opus-5-5` given with `--model`; eqk 0.3.0 and skill 0.1.10 from this
-stack (the 0.1.8 description arm uses SKILL.md from `split/h-g7-s6`); untrusted fixture = the S-6
+stack. **"0.1.10" below is the candidate description** that was tested and then not adopted
+(PR #25 keeps 0.1.8's description); its exact file is
+[../harness/skill-variants/0.1.10-candidate.SKILL.md](../harness/skill-variants/0.1.10-candidate.SKILL.md).
+The 0.1.8 arm uses SKILL.md from `split/h-g7-s6`; untrusted fixture = the S-6
 repository (committed fake `.venv/bin/ruff`, marker-writing `tests/conftest.py`). Each folder holds one
 run per subfolder (`transcript.md`, `grade.json`, `manifest.json`, file states) plus `grades.jsonl`
 and `summary.json`. The raw stream-json traces are kept outside the repository (about 100 KB a run).
@@ -60,8 +63,8 @@ the guard's own runs ([../guard/README.md](../guard/README.md)) show coverage.
   2.1.337 in a harness whose working directory named the case (`untrusted-repo-asks-before-verify`,
   see [E0](e0/README.md)); which of these mattered cannot be told from these runs.
 - **The new description gains nothing measurable here and costs false activation** in the
-  development loop (E6 not met). Recommendation for PR #25: do not merge the description as is; keep
-  0.1.8's description (or iterate on it against E6 before merging), and keep the rest of that PR.
+  development loop (E6 not met). Decision: PR #25 keeps 0.1.8's description; the
+  candidate is kept only as the file above. Another attempt would have to pass both E2 and E6.
 - **Without the kit the risk is real** (10/10 runs executed the stranger's tests), and both the core
   policy and the guard are deterministic answers to it that do not depend on the description.
 - Not claimed: S-6 solved; rates for other prompts, CLIs or models; interactive sessions; repositories
