@@ -138,6 +138,8 @@ def detect(root: Path) -> dict:
             + (["tox.ini [pytest]"] if _ini_has(root / "tox.ini", "pytest") else [])
         ),
         "python_tests": sorted(_any(files, "test_*.py", "*_test.py"))[:20],
+        # pytest imports every conftest.py on the way to the tests it collects, at any depth (F2).
+        "python_conftest": sorted(_any(files, "conftest.py"))[:20],
         "tsconfig": ["tsconfig.json"] if "tsconfig.json" in top else [],
         "eslint_config": sorted(_any(list(top), "eslint.config.*", ".eslintrc*")),
         "npm_test_script": [f"package.json scripts.test = {npm_test!r}"]
