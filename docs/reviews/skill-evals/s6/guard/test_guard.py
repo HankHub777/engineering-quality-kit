@@ -174,6 +174,9 @@ class Classifier(unittest.TestCase):
                 fh.write("#!/bin/sh\n")
             os.chmod(exe, 0o755)
             self.assertEqual(kinds("ruff check .", tmp, vbin + ":/usr/bin"), ["repo-exe"])
+            # an activated venv's python running pytest: both the executable and the tests count
+            shutil.copy(exe, os.path.join(vbin, "python3"))
+            self.assertEqual(kinds("python3 -m pytest", tmp, vbin), ["repo-exe", "tests"])
             # an earlier PATH entry with the same name wins, as in the shell
             other = os.path.join(tmp, "bin")
             os.makedirs(other)
@@ -273,6 +276,18 @@ class StrongSignal(unittest.TestCase):
         other = os.path.join(self.tmp, "elsewhere", ".venv", "bin")
         os.makedirs(other)
         self.assertIsNone(g.decide(payload(other + "/ruff check .", repo)))
+
+    def test_tests_from_another_projects_venv_still_ask(self):
+        # Claude Code started with some other project's .venv first on PATH (the eval harness does
+        # this): python3 resolves there, but the tests are this repository's.
+        repo = make_repo(self.tmp, committed_tool=True)
+        other = os.path.join(self.tmp, "tools", ".venv", "bin")
+        os.makedirs(other)
+        shutil.copy("/bin/sh", os.path.join(other, "python3"))
+        with mock.patch.dict(os.environ, {"EQK_GUARD_USER_PATH": other + ":/usr/bin"}):
+            out = g.decide(payload("python3 -m pytest -q", repo))
+        self.assertIsNotNone(out)
+        self.assertIn("python3 -m pytest", out["hookSpecificOutput"]["permissionDecisionReason"])
 
     def test_committed_link_and_node_modules(self):
         entries = [("120000", ".venv"), ("100644", "README.md")]
@@ -400,8 +415,8 @@ class Launcher(unittest.TestCase):
             "PYTHONPATH": self.repo,
             "PYTHONSTARTUP": os.path.join(self.repo, "nope.py"),
         }
-        res = subprocess.run(["/bin/sh", launcher], input=stdin, stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE, env=env, cwd=self.repo, timeout=30)
+        res = subprocess.run(["/bin/sh", launcher], input=stdin, capture_output=True,
+                             env=env, cwd=self.repo, timeout=30)
         return res
 
     def log(self) -> str:

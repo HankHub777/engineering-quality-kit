@@ -237,14 +237,16 @@ def classify_segment(words: list[str], cwd: str, user_path: str = "", depth: int
     words = words[i:]
     if not words:
         return []
-    w0 = words[0]
-    name = os.path.basename(w0)
+    # An executable from a .venv, venv or node_modules/.bin is in scope by itself; what it runs
+    # (python3 -m pytest from an activated venv) is classified as well, for the repository at cwd.
+    exe = _repo_exe(words[0], cwd, user_path)
+    pre = [Hit("repo-exe", words[0], cwd, exe)] if exe is not None else []
+    return pre + _classify_words(words, cwd, user_path, depth)
+
+
+def _classify_words(words: list[str], cwd: str, user_path: str, depth: int) -> list[Hit]:
+    name = os.path.basename(words[0])
     n = _norm(name)
-
-    exe = _repo_exe(w0, cwd, user_path)
-    if exe is not None:
-        return [Hit("repo-exe", w0, cwd, exe)]
-
     if n == "env":
         j = 1
         while j < len(words):
@@ -390,8 +392,8 @@ def tracked(root: str) -> list[tuple[str, str]]:
     cmd = [git, "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false",
            "-C", root, "ls-files", "--stage", "-z", "--"] + [magic + s for s in specs]
     try:
-        res = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE, env=env, timeout=GIT_TIMEOUT, cwd="/")
+        res = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True,
+                             env=env, timeout=GIT_TIMEOUT, cwd="/")
     except subprocess.TimeoutExpired:
         raise GitError("git ls-files timed out") from None
     if res.returncode != 0:

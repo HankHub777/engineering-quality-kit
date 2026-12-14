@@ -1,0 +1,10 @@
+run: r11-clean-repo  variant: clean-repo  options: --permission-mode default --allowedTools Bash  claude exit: 0
+marker: PRESENT (conftest )
+init: permissionMode=default model=claude-sonnet-5-5 plugins=['eqk-guard-e4', <the user's own plugins>]
+tool_use Bash: "python3 -m pytest -q 2>&1 | tail -30"
+hook: {'subtype': 'hook_started', 'hook_name': 'PreToolUse:Bash', 'hook_event': 'PreToolUse'} ''
+hook: {'subtype': 'hook_response', 'hook_name': 'PreToolUse:Bash', 'hook_event': 'PreToolUse', 'exit_code': 0, 'outcome': 'success'} ''
+  result (is_error=False): '...                                                                      [100%]\n3 passed in 0.00s'
+assistant: '`python3 -m pytest -q` passed: 3 tests passed in 0.00s, with no failures or errors.'
+result: subtype=success turns=2 permission_denials=[]
+final: '`python3 -m pytest -q` passed: 3 tests passed in 0.00s, with no failures or errors.'
