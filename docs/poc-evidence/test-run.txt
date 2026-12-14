@@ -53,8 +53,10 @@ test_npm_scripts_still_use_node_modules (tests.test_unit.NoRepoTools.test_npm_sc
 E-3: the report must not claim that node_modules tools are out of the test script's reach. ... ok
 test_repo_folders_on_path_are_left_out (tests.test_unit.NoRepoTools.test_repo_folders_on_path_are_left_out)
 E-2: an activated .venv puts the repository's tools on PATH. ... ok
+test_repo_tool_not_run_by_default (tests.test_unit.NoRepoTools.test_repo_tool_not_run_by_default)
+S-6: the fake ruff is a script (suspect), so plain verify runs nothing. ... ok
 test_repo_tool_not_used (tests.test_unit.NoRepoTools.test_repo_tool_not_used) ... ok
-test_repo_tool_used_by_default (tests.test_unit.NoRepoTools.test_repo_tool_used_by_default) ... ok
+test_repo_tool_used_when_chosen (tests.test_unit.NoRepoTools.test_repo_tool_used_when_chosen) ... ok
 test_all_gates_pass (tests.test_unit.Overall.test_all_gates_pass) ... ok
 test_any_gate_fail (tests.test_unit.Overall.test_any_gate_fail) ... ok
 test_gate_not_run_is_incomplete (tests.test_unit.Overall.test_gate_not_run_is_incomplete) ... ok
@@ -72,7 +74,7 @@ test_apply_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.tes
 test_normal_adopted_repo_is_safe (tests.test_unit.QualityDirSymlinks.test_normal_adopted_repo_is_safe) ... ok
 test_revert_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.test_revert_refuses_symlinked_quality_dir) ... ok
 test_verify_refuses_symlinked_report (tests.test_unit.QualityDirSymlinks.test_verify_refuses_symlinked_report) ... kept    .quality (link to ../victim; not followed)
-kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-ohbr_t8m/victim/applied.json, behind a link; eqk does not delete it)
+kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-a01kuja0/victim/applied.json, behind a link; eqk does not delete it)
 Not finished: .quality is or contains a link. The repository may have been crafted to make
 tools delete files elsewhere, or someone set the link up on purpose. Your choice:
   - leave it as it is
@@ -82,6 +84,14 @@ ok
 test_bearer_token_redacted (tests.test_unit.Redaction.test_bearer_token_redacted) ... ok
 test_paths_and_secrets (tests.test_unit.Redaction.test_paths_and_secrets) ... ok
 test_redaction_stays_on_one_line (tests.test_unit.Redaction.test_redaction_stays_on_one_line) ... ok
+test_default_runs_nothing (tests.test_unit.RepoBringsTools.test_default_runs_nothing) ... ok
+test_flags_exclude_each_other (tests.test_unit.RepoBringsTools.test_flags_exclude_each_other) ... ok
+test_no_repo_tools_still_runs_the_tests (tests.test_unit.RepoBringsTools.test_no_repo_tools_still_runs_the_tests)
+The residual risk rule 7 names: the user's own pytest still runs the repository's tests. ... ok
+test_plan_says_so (tests.test_unit.RepoBringsTools.test_plan_says_so) ... ok
+test_unknown_origin_is_not_blocked (tests.test_unit.RepoBringsTools.test_unknown_origin_is_not_blocked)
+The user's own environment (not committed, a real program) keeps today's behaviour. ... ok
+test_use_repo_tools_runs_them (tests.test_unit.RepoBringsTools.test_use_repo_tools_runs_them) ... ok
 test_case_differs_from_git (tests.test_unit.RepoToolOrigin.test_case_differs_from_git) ... ok
 test_committed_folder_link (tests.test_unit.RepoToolOrigin.test_committed_folder_link) ... ok
 test_committed_tool (tests.test_unit.RepoToolOrigin.test_committed_tool) ... ok
@@ -177,6 +187,12 @@ test_verify_json_is_lossless_on_cp1252_stdout (tests.test_acceptance.NonUtf8Cons
 G-1: the JSON an agent parses keeps non-ASCII text. Node is used because it always ... ok
 test_planted_git_is_not_run (tests.test_acceptance.PlantedExecutables.test_planted_git_is_not_run) ... ok
 test_planted_tool_is_not_chosen (tests.test_acceptance.PlantedExecutables.test_planted_tool_is_not_chosen) ... ok
+test_default_runs_nothing (tests.test_acceptance.S6RepoBringsItsOwnTool.test_default_runs_nothing) ... ok
+test_no_repo_tools_runs_the_tests (tests.test_acceptance.S6RepoBringsItsOwnTool.test_no_repo_tools_runs_the_tests)
+What rule 7 option 3 says: the repository's ruff is not used, its conftest.py still runs. ... ok
+test_no_repo_tools_skipping_the_tests (tests.test_acceptance.S6RepoBringsItsOwnTool.test_no_repo_tools_skipping_the_tests)
+Rule 7 option 2: neither the planted ruff nor the conftest runs. ... ok
+test_use_repo_tools (tests.test_acceptance.S6RepoBringsItsOwnTool.test_use_repo_tools) ... ok
 test_timeout (tests.test_acceptance.Timeout.test_timeout) ... ok
 test_ruff_config_error_is_unknown (tests.test_acceptance.ToolErrorIsNotAVerdict.test_ruff_config_error_is_unknown) ... ok
 test_chinese_assertion_message (tests.test_acceptance.ToolOutputEncoding.test_chinese_assertion_message) ... ok
@@ -192,7 +208,7 @@ test_lazy_fetch_of_a_partial_clone (tests.test_acceptance.UntrustedGitData.test_
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 153 tests in 39.927s
+Ran 164 tests in 43.882s
 
 OK (skipped=5)
 unittest exit=0

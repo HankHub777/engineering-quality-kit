@@ -1,5 +1,5 @@
 # Quality result: FAIL
-profile python-data 0.1.1 · commit 8dd2953032 (dirty) · run 20261210T032107Z-5ac3ad
+profile python-data 0.1.1 · commit 10fecef731 (dirty) · run 20261214T081739Z-8f5c36
 
 - FAIL py.lint (gate)
     ✗ inventory/stock.py:1:1: I001 [*] Import block is un-sorted or un-formatted
