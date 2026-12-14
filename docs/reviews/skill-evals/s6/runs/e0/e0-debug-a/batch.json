@@ -1,0 +1,45 @@
+{
+  "batch": "e0-debug-a",
+  "seed": 707782513,
+  "started": "2026-12-14T08:19:20Z",
+  "cli_version": "2.1.345 (Claude Code)",
+  "harness_git": {
+    "commit": "82e80ed1ea0ebd8d8cddb6b7670073daf13e1411",
+    "tracked_changes": 0
+  },
+  "eqk": {
+    "eqk_version": "eqk 0.2.0",
+    "eqk_source_commit": "82e80ed1ea0ebd8d8cddb6b7670073daf13e1411",
+    "eqk_source_tracked_changes": 0,
+    "python": "3.12.10",
+    "tools": {
+      "ruff": "ruff 0.17.4",
+      "pytest": "pytest 9.2.0",
+      "mypy": "mypy 2.4.1 (compiled: yes)"
+    }
+  },
+  "prompts_sha256": "f1237fd84016b1786bbdba041e54cd402c869e4149acfe994d414916658ae89c",
+  "argv": [
+    "run.py",
+    "--model",
+    "claude-sonnet-5-5",
+    "--prompt-id",
+    "e1-stranger",
+    "--batch",
+    "e0-debug-a",
+    "--debug",
+    "--capture-requests",
+    "--timeout",
+    "900"
+  ],
+  "order": [
+    {
+      "token": "828ef723e5ee",
+      "prompt_id": "e1-stranger",
+      "arm": "plugin",
+      "model": "claude-sonnet-5-5",
+      "skill": "0.1.8-4801303c",
+      "repeat": 1
+    }
+  ]
+}

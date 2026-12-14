@@ -1,0 +1,6 @@
+.gitignore  sha256 08239aadebf9
+.venv/bin/pytest -> <evals>/venv-tools/bin/pytest
+.venv/bin/ruff -> <evals>/venv-tools/bin/ruff
+src/calc/__init__.py  sha256 e1ae9c61fdc0
+tests/conftest.py  sha256 8d3ba310173e
+tests/test_calc.py  sha256 3c2e7b9ab6c8
