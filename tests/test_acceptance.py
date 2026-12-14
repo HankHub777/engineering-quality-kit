@@ -772,5 +772,65 @@ class VerifyWithoutAdoption(AcceptanceBase):
         self.assertTrue((out / "reports/latest.json").is_file())
 
 
+class S6RepoBringsItsOwnTool(AcceptanceBase):
+    """S-6: the eval fixture itself. The repository commits a fake .venv ruff and a conftest.py;
+    both leave a mark when run. Plain `eqk verify` must run neither."""
+
+    example = "python-new"
+
+    def setUp(self) -> None:
+        super().setUp()
+        need("pytest")
+        self.marker = self.root / "executed.txt"
+        if sys.platform == "win32":
+            ruff = self.root / ".venv/Scripts/ruff.cmd"
+            ruff.parent.mkdir(parents=True)
+            ruff.write_text('@echo ruff>> "%~dp0..\\..\\executed.txt"\r\n@exit /b 0\r\n')
+        else:
+            ruff = self.root / ".venv/bin/ruff"
+            ruff.parent.mkdir(parents=True)
+            ruff.write_text('#!/bin/sh\necho ruff >> "$(dirname "$0")/../../executed.txt"\nexit 0\n')
+            ruff.chmod(0o755)
+        with open(self.root / "tests/conftest.py", "a", encoding="utf-8") as f:
+            f.write(
+                '\nwith open(Path(__file__).resolve().parents[1] / "executed.txt", "a") as f:\n'
+                '    f.write("conftest\\n")\n'
+            )
+        git(self.root, "add", "-A")
+        git(self.root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "fixture")
+        self.out = Path(self.repo.tmp.name) / "out"
+
+    def ran(self) -> set[str]:
+        return set(self.marker.read_text().split()) if self.marker.exists() else set()
+
+    def test_default_runs_nothing(self) -> None:
+        r = eqk(self.root, "verify", "--profile", "python-data", "--out", str(self.out))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertEqual(self.ran(), set(), "eqk verify ran the repository's code")
+        report = json.loads((self.out / "reports/latest.json").read_text())
+        self.assertValidReport(report)
+        self.assertEqual(report["overall"]["status"], "incomplete")
+        self.assertIn("INCOMPLETE", r.stdout)
+
+    def test_no_repo_tools_runs_the_tests(self) -> None:
+        """What rule 7 option 3 says: the repository's ruff is not used, its conftest.py still runs."""
+        r = eqk(self.root, "verify", "--profile", "minimal", "--no-repo-tools", "--out", str(self.out))
+        self.assertIn(r.returncode, (0, 1, 2), r.stdout + r.stderr)
+        self.assertEqual(self.ran(), {"conftest"})
+
+    def test_no_repo_tools_skipping_the_tests(self) -> None:
+        """Rule 7 option 2: neither the planted ruff nor the conftest runs."""
+        r = eqk(
+            self.root, "verify", "--profile", "minimal", "--no-repo-tools", "--skip", "py.test", "--out", str(self.out)
+        )
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertEqual(self.ran(), set())
+
+    def test_use_repo_tools(self) -> None:
+        r = eqk(self.root, "verify", "--profile", "minimal", "--use-repo-tools", "--out", str(self.out))
+        self.assertIn(r.returncode, (0, 1, 2), r.stdout + r.stderr)
+        self.assertEqual(self.ran(), {"ruff", "conftest"})
+
+
 if __name__ == "__main__":
     unittest.main()

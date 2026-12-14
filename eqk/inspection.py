@@ -269,8 +269,34 @@ def repo_tool(name: str, root: Path, is_repo: bool | None = None) -> dict | None
     return {"path": rel, "origin": origin, "reason": reason}
 
 
+def _tool_names() -> list[str]:
+    return sorted({c["tool"] for p in profiles_mod.list_ids() for c in profiles_mod.load(p)["checks"]})
+
+
+def brought_tools(root: Path, is_repo: bool | None = None) -> list[dict]:
+    """S-6: the repository's own tools that it may have planted (origin committed or suspect).
+
+    The same condition as inspect's warning (tool_warnings) and the skill's rule 7: `verify` runs
+    no check in such a repository unless the user chooses --no-repo-tools or --use-repo-tools.
+    """
+    if is_repo is None:
+        is_repo = util.git_state(root)["is_repo"]
+    out = []
+    for name in _tool_names():
+        own = repo_tool(name, root, is_repo)
+        if own and own["origin"] != "unknown":
+            out.append({"tool": name, **own})
+    return out
+
+
+def brought_message(brought: list[dict]) -> str:
+    """One sentence naming what the repository brings; used by verify, plan and their tests."""
+    names = "; ".join(f"{b['tool']} ({b['path']}, {b['origin']}: {b['reason']})" for b in brought)
+    return f"the repository brings its own tools: {names}"
+
+
 def tool_availability(root: Path) -> dict:
-    names = sorted({c["tool"] for p in profiles_mod.list_ids() for c in profiles_mod.load(p)["checks"]})
+    names = _tool_names()
     is_repo = util.git_state(root)["is_repo"]
     out = {}
     for name in names:
@@ -293,7 +319,9 @@ def tool_warnings(tools: dict) -> list[str]:
             alt = "" if t["available_without_repo_tools"] else f", where no {name} is installed"
             out.append(
                 f"the repository brings its own {name} ({own['path']}, {own['origin']}: {own['reason']}). "
-                f"`eqk verify` would run it; `--no-repo-tools` uses tools from PATH instead{alt}"
+                "`eqk verify` runs no check in such a repository unless you choose: `--no-repo-tools` uses "
+                f"tools from PATH instead{alt} (the tests still run the repository's code); "
+                "`--use-repo-tools` runs the repository's own tools as well"
             )
     if any(t["repo"] and "not a git repository" in t["repo"]["reason"] for t in tools.values()):
         out.append("not a git repository: eqk cannot tell whether the tools in .venv or node_modules came with it")

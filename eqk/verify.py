@@ -17,7 +17,7 @@ from pathlib import Path
 from . import __version__
 from . import profiles as profiles_mod
 from .adoption import CONFIG, QUALITY_DIR, check_applicability, quality_dir_safe
-from .inspection import NATIVE_TOOLS, detect, repo_tool
+from .inspection import NATIVE_TOOLS, brought_message, brought_tools, detect, repo_tool
 from .util import UsageError, _find_in, git_state, project_id, redact, resolve_tool, tool_path_dirs
 
 SCHEMA_VERSION = "0.2"
@@ -179,6 +179,7 @@ def run_check(
     only: set[str] | None,
     timeout: int,
     repo_tools: bool = True,
+    blocked: bool = False,
 ) -> dict:
     r = _blank(check, check["gate"])
     applicable, why = check_applicability(check, info)
@@ -188,6 +189,12 @@ def run_check(
         return r
     if check["id"] in skip or (only is not None and check["id"] not in only):
         r["limitations"].append("not run: excluded by --skip/--only; this is NOT a pass")
+        return r
+    if blocked:  # S-6: see the report's limitations for what the repository brings and the choices
+        r["limitations"].append(
+            "not run: the repository brings its own tools, so eqk ran nothing (see the report's limitations); "
+            "this is NOT a pass"
+        )
         return r
 
     exe, source = resolve_tool(check["tool"], root, repo_tools)
@@ -400,7 +407,10 @@ def verify(
     out: Path | None = None,
     timeout: int = 900,
     repo_tools: bool = True,
+    use_repo_tools: bool = False,
 ) -> tuple[dict, Path]:
+    if use_repo_tools and not repo_tools:
+        raise UsageError("--use-repo-tools and --no-repo-tools cannot be used together")
     cfg_path = root / CONFIG
     limitations: list[str] = []
     if profile_id is None:
@@ -450,7 +460,19 @@ def verify(
             "PATH entries inside it; npm still puts node_modules/.bin first on PATH for the test script, and "
             "tests, tool plugins and configs that run code still come from the repository"
         )
-    checks = [run_check(c, root, info, out, run_id, skip or set(), only, timeout, repo_tools) for c in prof["checks"]]
+    brought = brought_tools(root, gstate["is_repo"]) if repo_tools else []
+    blocked = bool(brought) and not use_repo_tools
+    if blocked:  # S-6: a repository that brings its own tools may have been crafted; run nothing
+        limitations.append(
+            f"nothing was run: {brought_message(brought)}. Its tests, tool plugins and configs could run its code "
+            "too. To run the checks, choose `eqk verify --no-repo-tools` (tools from PATH; the tests still run "
+            "the repository's code) or `eqk verify --use-repo-tools` (runs the repository's own tools as well)"
+        )
+    elif brought:
+        limitations.append(f"--use-repo-tools: ran the checks although {brought_message(brought)}")
+    checks = [
+        run_check(c, root, info, out, run_id, skip or set(), only, timeout, repo_tools, blocked) for c in prof["checks"]
+    ]
     report = {
         "schema_version": SCHEMA_VERSION,
         "run_id": run_id,
