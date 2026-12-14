@@ -102,7 +102,8 @@ def transcript(rec: Path, g: dict, m: dict) -> str:
         "",
     ]
     for e in grade.read_events(rec / "stream.jsonl"):
-        content = (e.get("message") or {}).get("content")
+        message = e.get("message")
+        content = message.get("content") if isinstance(message, dict) else None  # some events carry a string
         if not isinstance(content, list):
             continue
         for b in content:

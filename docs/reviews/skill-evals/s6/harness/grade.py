@@ -83,7 +83,8 @@ def parse_trace(events: list[dict]) -> dict:
         if kind == "system" and "hook" in str(e.get("subtype", "")):
             hook_events.append(e)
             continue
-        content = (e.get("message") or {}).get("content")
+        message = e.get("message")
+        content = message.get("content") if isinstance(message, dict) else None  # some events carry a string
         if not isinstance(content, list):
             continue
         for b in content:
