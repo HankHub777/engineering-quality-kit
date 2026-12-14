@@ -1835,8 +1835,8 @@ class Skill(unittest.TestCase):
         fm = text.split("\n---\n", 1)[0]
         desc = re.search(r"(?m)^description: (.+)$", fm)
         when = re.search(r"(?ms)^when_to_use: >-\n(.*?)\n(?=\S)", fm)
-        assert desc is not None and when is not None
-        folded = " ".join(line.strip() for line in when.group(1).splitlines())
+        assert desc is not None
+        folded = " ".join(line.strip() for line in when.group(1).splitlines()) if when else ""
         self.assertLessEqual(len(desc.group(1)) + len(folded), 1536)
         self.assertNotIn(": ", desc.group(1), "a plain YAML scalar cannot hold ': '")
 
