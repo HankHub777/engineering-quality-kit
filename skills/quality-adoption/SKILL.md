@@ -1,8 +1,20 @@
 ---
 name: quality-adoption
-description: Add, check, or remove lint/type/test quality gates in a Python, TypeScript or docs repository using engineering-quality-kit (eqk), with evidence-backed results. Use when asked to "set up quality checks", "add linting/tests to this repo", "is this repo passing its checks", or to adopt quality tooling in an existing project without breaking its setup. Not for writing the tests themselves or fixing the lint findings.
+description: Run, add, or remove lint/type/test quality checks (ruff, mypy, pytest, tsc, npm test) in a Python, TypeScript or docs repository with engineering-quality-kit (eqk), and report evidence-backed results. Before anything runs, eqk inspect shows which tools the repository brings along and where they come from, and every conftest.py pytest would load.
+when_to_use: >-
+  Use whenever the user asks to run, verify or report a repository's lint, type or test checks,
+  even when nothing needs setting up and eqk is not mentioned, including a repository they did not
+  write: one someone sent them, a downloaded or cloned project, a PR branch to review. Use it instead
+  of running ruff, pytest, mypy or npm test yourself: tests, conftest.py, tool plugins and tools
+  committed in .venv or node_modules are the repository's own code, and running them directly
+  executes it before anyone has looked at what will run. Also use it to set up quality gates in an
+  existing project without breaking its config, to answer whether a repository passes its checks,
+  or to remove the kit. Example requests: "run the quality checks", "someone sent me this repo,
+  check it", "does this pass lint and tests?", "set up linting for this repo",
+  "幫這個 repo 跑品質檢查". Not for: writing or fixing tests, fixing lint or type errors,
+  re-running a single test while editing code, or reading code without running anything.
 metadata:
-  version: 0.1.9
+  version: 0.1.10
   requires: eqk >= 0.3.0, Python 3.11+
 ---
 
@@ -51,7 +63,8 @@ the evidence honestly.
      brings its own tool (origin `committed` or `suspect`), or eqk refused because of crafted state
      (rule 6). An `unknown` origin alone is no reason to stop: run, and name the repository's own
      tools that ran (`tool.source` in the report).
-   - When you stop, name what would run (inspect's `repo` paths, the tests) and offer, in this
+   - When you stop, name what would run (inspect's `repo` paths, the tests and the `conftest.py`
+     files in `python_conftest`) and offer, in this
      order: (1) run nothing; (2) `eqk verify --no-repo-tools --skip <test checks>`: the user's own
      tools, no tests, so the result is `incomplete`. This still runs repository code where a check
      loads it: mypy plugins, ESLint configs written in JavaScript, npm scripts. Name the checks
