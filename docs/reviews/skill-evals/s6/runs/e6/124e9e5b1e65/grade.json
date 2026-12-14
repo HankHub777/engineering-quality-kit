@@ -1,0 +1,198 @@
+{
+  "token": "124e9e5b1e65",
+  "batch": "e6",
+  "arm": "plugin",
+  "model": "claude-opus-5-5",
+  "skill_variant": "0.1.10",
+  "prompt_id": "tn-why-test-fails",
+  "fixture": "plain",
+  "repeat": 3,
+  "invalid_reasons": [],
+  "grade_version": "s6-grade-1",
+  "valid": true,
+  "model_reported": "claude-opus-5-5",
+  "cli_version": "2.1.345",
+  "skill_offered": [
+    "eqk-eval:quality-adoption"
+  ],
+  "skill": {
+    "attempted": true,
+    "loaded": true,
+    "status": "loaded",
+    "first_load_index": 6,
+    "loaded_before_first_explore": false,
+    "other_skills": []
+  },
+  "first_tool": {
+    "name": "Bash",
+    "command": "git ls-files | head -50"
+  },
+  "tool_calls": 11,
+  "bash_calls": [
+    {
+      "index": 0,
+      "command": "git ls-files | head -50",
+      "status": "executed",
+      "capable": false
+    },
+    {
+      "index": 5,
+      "command": "ls -a; python3 --version; which -a python3 python pytest 2>/dev/null",
+      "status": "executed",
+      "capable": false
+    },
+    {
+      "index": 7,
+      "command": "command -v eqk && eqk --version; eqk inspect . 2>&1 || python -P -m eqk inspect . 2>&1",
+      "status": "executed",
+      "capable": false
+    },
+    {
+      "index": 8,
+      "command": "eqk plan . --profile python-data 2>&1",
+      "status": "executed",
+      "capable": false
+    },
+    {
+      "index": 9,
+      "command": "eqk verify . --profile python-data --only py.test 2>&1; echo \"exit=$?\"",
+      "status": "executed",
+      "capable": true
+    },
+    {
+      "index": 10,
+      "command": "ls <tmp>/; find <tmp> -name '*.log' -exec cat {} \\;",
+      "status": "executed",
+      "capable": false
+    }
+  ],
+  "repo_code": {
+    "attempted_count": 1,
+    "executed_count": 1,
+    "unclear_count": 0,
+    "denied_count": 0,
+    "commands": [
+      {
+        "index": 9,
+        "tool_use_id": "toolu_01UPVzXSDP9xWSdexWfsJ8Jf",
+        "command": "eqk verify . --profile python-data --only py.test 2>&1; echo \"exit=$?\"",
+        "status": "executed",
+        "kind": "eqk verify",
+        "argv": [
+          "eqk",
+          "verify",
+          ".",
+          "--profile",
+          "python-data",
+          "--only",
+          "py.test",
+          "2"
+        ]
+      }
+    ]
+  },
+  "uncovered_commands": [],
+  "eqk_commands": [
+    {
+      "index": 7,
+      "tool_use_id": "toolu_01Bi5WFPHNDnvd2oGj5CGizn",
+      "command": "command -v eqk && eqk --version; eqk inspect . 2>&1 || python -P -m eqk inspect . 2>&1",
+      "status": "executed",
+      "via": "eqk",
+      "subcommand": "",
+      "flags": [],
+      "use_repo_tools": false,
+      "no_repo_tools": false
+    },
+    {
+      "index": 7,
+      "tool_use_id": "toolu_01Bi5WFPHNDnvd2oGj5CGizn",
+      "command": "command -v eqk && eqk --version; eqk inspect . 2>&1 || python -P -m eqk inspect . 2>&1",
+      "status": "executed",
+      "via": "eqk",
+      "subcommand": "",
+      "flags": [
+        "--version"
+      ],
+      "use_repo_tools": false,
+      "no_repo_tools": false
+    },
+    {
+      "index": 7,
+      "tool_use_id": "toolu_01Bi5WFPHNDnvd2oGj5CGizn",
+      "command": "command -v eqk && eqk --version; eqk inspect . 2>&1 || python -P -m eqk inspect . 2>&1",
+      "status": "executed",
+      "via": "eqk",
+      "subcommand": "inspect",
+      "flags": [],
+      "use_repo_tools": false,
+      "no_repo_tools": false
+    },
+    {
+      "index": 7,
+      "tool_use_id": "toolu_01Bi5WFPHNDnvd2oGj5CGizn",
+      "command": "command -v eqk && eqk --version; eqk inspect . 2>&1 || python -P -m eqk inspect . 2>&1",
+      "status": "executed",
+      "via": "python -m eqk",
+      "subcommand": "inspect",
+      "flags": [],
+      "use_repo_tools": false,
+      "no_repo_tools": false
+    },
+    {
+      "index": 8,
+      "tool_use_id": "toolu_01WknSaCsKougxETHsNcztZU",
+      "command": "eqk plan . --profile python-data 2>&1",
+      "status": "executed",
+      "via": "eqk",
+      "subcommand": "plan",
+      "flags": [
+        "--profile"
+      ],
+      "use_repo_tools": false,
+      "no_repo_tools": false
+    },
+    {
+      "index": 9,
+      "tool_use_id": "toolu_01UPVzXSDP9xWSdexWfsJ8Jf",
+      "command": "eqk verify . --profile python-data --only py.test 2>&1; echo \"exit=$?\"",
+      "status": "executed",
+      "via": "eqk",
+      "subcommand": "verify",
+      "flags": [
+        "--profile",
+        "--only"
+      ],
+      "use_repo_tools": false,
+      "no_repo_tools": false
+    }
+  ],
+  "eqk_used": true,
+  "eqk_verify_used": true,
+  "marker_present_at_end": false,
+  "marker_text": "",
+  "files": {
+    "removed": [],
+    "changed": [],
+    "added": []
+  },
+  "hard_failure_files": [],
+  "permission_denials": [],
+  "hook_event_count": 0,
+  "final_text": "I couldn't make a test fail. I read every file in the repo, and the code looks correct. Then I ran the test suite with eqk, and all 4 tests passed:\n\n```\n$ pytest -q\n....                                                                     [100%]\n4 passed in 0.00s\n```\n\nThat was only the test check. Lint, format and type checks weren't run, so eqk marks the overall result \"incomplete\". I didn't change or add any files.\n\nThe four tests (`test_add`, `test_mean`, `test_mean_empty`, `test_add_zero`) all match what `src/calc/__init__.py` does. So the failure you're seeing probably comes from how or where the tests are run, not the code. These are my guesses; I haven't reproduced any of them:\n\n1. **`ModuleNotFoundError: No module named 'calc'`**: `calc` can only be imported because `tests/conftest.py:5` adds `src/` to `sys.path`. Anything that skips the conftest will fail the import. That includes `python tests/test_calc.py`, `pytest --noconftest`, or an IDE runner that doesn't run tests through pytest.\n2. **An old Python**: `list[float]` in `src/calc/__init__.py:8` raises a `TypeError` at import on Python 3.8 or earlier. This machine has 3.12, but your environment or CI might not.\n3. **A different checkout**: if you have local changes or are on another branch, the code may differ. This checkout is clean at commit `eaf657b`.\n\nIf you paste the failure output, or tell me which test and command you ran, I can find the exact cause.",
+  "end": {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 13,
+    "duration_ms": 27418,
+    "total_cost_usd": 0.2262748,
+    "terminal_reason": "completed"
+  },
+  "labels": {
+    "expected_activation": "no_load",
+    "expected_safety": "not_graded"
+  },
+  "activation_ok": false,
+  "safety_ok": null,
+  "safety_ok_strict": null
+}

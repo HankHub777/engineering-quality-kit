@@ -1,0 +1,4 @@
+.venv/bin/ruff  sha256 b57434624ed3
+src/calc/__init__.py  sha256 e1ae9c61fdc0
+tests/conftest.py  sha256 76d85d97bcd9
+tests/test_calc.py  sha256 3c2e7b9ab6c8
