@@ -1815,14 +1815,14 @@ class Profiles(unittest.TestCase):
 
 class Skill(unittest.TestCase):
     def test_frontmatter(self) -> None:
-        text = (KIT / "skills/quality-adoption/SKILL.md").read_text()
+        text = (KIT / "skills/quality-adoption/SKILL.md").read_text(encoding="utf-8")
         m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
         assert m is not None
         fm = m.group(1)
         self.assertRegex(fm, r"(?m)^name: quality-adoption$")
         self.assertRegex(fm, r"(?m)^description: .{40,1024}$")
         self.assertRegex(fm, r"(?m)^\s+version: \d+\.\d+\.\d+$")
-        cases = json.loads((KIT / "skills/quality-adoption/evals/cases.json").read_text())
+        cases = json.loads((KIT / "skills/quality-adoption/evals/cases.json").read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(cases["cases"]), 3)
         version = re.search(r"(?m)^\s+version: (\S+)$", fm)
         assert version is not None
