@@ -19,7 +19,7 @@ from pathlib import Path
 
 from . import __version__
 from . import profiles as profiles_mod
-from .inspection import detect
+from .inspection import brought_message, brought_tools, detect
 from .util import UsageError, resolve_tool
 
 QUALITY_DIR = ".quality"
@@ -110,11 +110,15 @@ def quality_dir_safe(root: Path) -> tuple[bool, str]:
     return True, "no symlinks in .quality"
 
 
-def build_plan(root: Path, profile_id: str, repo_tools: bool = True) -> dict:
+def build_plan(root: Path, profile_id: str, repo_tools: bool = True, use_repo_tools: bool = False) -> dict:
     """What apply would create and keep, and which checks verify would run.
 
     repo_tools False: the checks' tools as `verify --no-repo-tools` finds them (T-2).
+    use_repo_tools: as `verify --use-repo-tools`; without it, a repository that brings its own
+    tools gets no check run (S-6).
     """
+    if use_repo_tools and not repo_tools:
+        raise UsageError("--use-repo-tools and --no-repo-tools cannot be used together")
     prof = profiles_mod.load(profile_id)
     info = detect(root)
     actions: list[dict] = []
@@ -183,6 +187,14 @@ def build_plan(root: Path, profile_id: str, repo_tools: bool = True) -> dict:
                 {"op": "keep", "path": path, "reason": f"existing {', '.join(what)}; eqk does not modify it"}
             )
 
+    brought = brought_tools(root, info["git"]["is_repo"]) if repo_tools else []
+    blocked = bool(brought) and not use_repo_tools
+    if blocked:
+        warnings.append(
+            f"`eqk verify` will run no check: {brought_message(brought)}. Choose `--no-repo-tools` (tools from "
+            "PATH; the tests still run the repository's code) or `--use-repo-tools` (runs the repository's own "
+            "tools as well)"
+        )
     checks = []
     for c in prof["checks"]:
         ok, why = check_applicability(c, info)
@@ -197,6 +209,7 @@ def build_plan(root: Path, profile_id: str, repo_tools: bool = True) -> dict:
                 "tool_found": path is not None,
                 "tool_source": source,
                 "install_hint": None if path or not ok else c.get("install_hint"),
+                "blocked": blocked and ok,
             }
         )
         if ok and path is None:
@@ -224,6 +237,8 @@ def render_plan(plan: dict) -> str:
     lines += ["", "Checks `eqk verify` will run:"]
     for c in plan["checks"]:
         state = "skip (n/a)" if not c["applicable"] else ("ready" if c["tool_found"] else "TOOL MISSING")
+        if c.get("blocked"):
+            state = "BLOCKED"
         lines.append(f"  - {c['id']:<18} {'gate' if c['gate'] else 'info':4}  {state:12} {c['reason']}")
     if plan["warnings"]:
         lines += ["", "Warnings:"] + [f"  ! {w}" for w in plan["warnings"]]
