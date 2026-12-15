@@ -1069,6 +1069,35 @@ class RepoToolOrigin(TempRepo):
         self.assertEqual((t["available"], t["available_without_repo_tools"]), (True, False))
 
 
+class ConftestFiles(TempRepo):
+    """F2: inspect names every conftest.py pytest would import, not only one at the top."""
+
+    def test_any_depth(self) -> None:
+        for rel in ("conftest.py", "tests/conftest.py", "tests/unit/conftest.py", "src/pkg/a.py"):
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / rel).write_text("x = 1\n")
+        info = inspection.inspect_repo(self.root)
+        self.assertEqual(
+            info["configs"]["python_conftest"], ["conftest.py", "tests/conftest.py", "tests/unit/conftest.py"]
+        )
+        self.assertEqual(info["configs"]["pytest_config"], ["conftest.py"])  # unchanged: plan's keep list
+        self.assertIn(
+            "python_conftest: conftest.py, tests/conftest.py, tests/unit/conftest.py", inspection.render(info)
+        )
+
+    def test_none(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        self.assertEqual(inspection.inspect_repo(self.root)["configs"]["python_conftest"], [])
+
+    def test_more_than_listed_is_said(self) -> None:
+        for i in range(inspection.CONFTEST_LIMIT + 3):
+            (self.root / f"t{i:02}").mkdir()
+            (self.root / f"t{i:02}" / "conftest.py").write_text("x = 1\n")
+        info = inspection.inspect_repo(self.root)
+        self.assertEqual(len(info["configs"]["python_conftest"]), inspection.CONFTEST_LIMIT)
+        self.assertIn("23 conftest.py files found; only the first 20 are listed", " ".join(info["warnings"]))
+
+
 def marker_tool(folder: Path, name: str, marker: Path) -> Path:
     """A tool in `folder` that appends its name to marker and exits 0 (.cmd on Windows)."""
     folder.mkdir(parents=True, exist_ok=True)
