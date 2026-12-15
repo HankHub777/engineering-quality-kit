@@ -76,10 +76,17 @@ Claude Code ──PreToolUse(Bash)──▶ /bin/sh eqk-guard.sh ──▶ pytho
     `.venv/bin`, `.venv/Scripts`, `venv/bin`, `venv/Scripts` or `node_modules/.bin` at any depth,
     or one of those folders, or `.venv`/`venv`, committed as a link (mode 120000).
   - The same call lists the tracked `conftest.py` files, which the reason names.
+  - **Or a `suspect` tool**, as eqk calls it, committed or not: a file in one of those folders that
+    is named `ruff` or `vale` but is a script, or that has the name of a command the project
+    declares (`package.json` `bin`; `pyproject.toml` `[project.scripts]` only on Python 3.11+,
+    which has `tomllib`). Added after code review so that the guard asks wherever plain
+    `eqk verify` refuses.
 - **git hardening.** git is taken from the fixed folders, never from the repository or the
   inherited PATH. It runs with:
   - `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null`, `HOME=/nonexistent`
   - `-c core.fsmonitor=false -c core.untrackedCache=false`, `GIT_OPTIONAL_LOCKS=0`
+  - eqk's own G-5 overrides: `-c core.hooksPath=/dev/null -c safe.bareRepository=explicit`,
+    `GIT_NO_LAZY_FETCH=1`, `GIT_ALLOW_PROTOCOL=none` (added after code review)
   - a 3 s timeout
   
   A test checks that a repository-local `core.fsmonitor` command does not run.
@@ -95,7 +102,7 @@ Claude Code ──PreToolUse(Bash)──▶ /bin/sh eqk-guard.sh ──▶ pytho
 Example reason, as Claude Code passed it to the agent in run r01:
 
 > Would run the repository's tests (python3 -m pytest), loading tests/conftest.py. This repository
-> commits tool executables (.venv/bin/ruff), a sign it may have been set up to run code on your
+> brings its own tools (.venv/bin/ruff), a sign it may have been set up to run code on your
 > machine. Approve only if you trust this repository; `eqk inspect` lists what it brings along
 > without running it.
 
@@ -139,9 +146,9 @@ Both only add asks, and only in flagged repositories.
 - **Repositories without committed tools.** This includes a repository whose only payload is
   `conftest.py`, or tests that run code. These are silent by design: the strong signal catches only
   the clumsy attack.
-- **Tools inside the repository that are not committed**, such as a gitignored `.venv`. eqk's
-  `suspect` origin, meaning declared console scripts or a script posing as a native tool, is not
-  re-implemented. Submodules are not searched.
+- **Tools inside the repository that are not committed and not `suspect`**, such as a gitignored
+  `.venv` of real programs (eqk does not block those either). With the system `python3` 3.9, a
+  command declared only in `pyproject.toml` is not seen. Submodules are not searched.
 - **An attacker who controls `.git`** (a repository received as an archive) can hide the signal,
   for example with an index that does not list `.venv`, or with `core.worktree`.
 - **The Bash tool's own PATH.** Bare-name resolution uses Claude Code's environment PATH. The Bash
@@ -266,7 +273,7 @@ interactive-mode row is open.
 3. Ask frequency in ordinary sessions: count `ask` lines in `eqk-guard.log` across the E1/E2
    corpus.
 4. Model coverage: only Sonnet 5.5 so far. Repeat r01 and r12 with Opus in the harness's hook arm.
-5. Signal breadth: the guard misses conftest-only payloads, untracked `suspect` tools, and tampered
-   `.git`. A broader signal, such as the user-prompt flag (E5) or eqk's `suspect` rules, is P2.
+5. Signal breadth: the guard misses conftest-only payloads and tampered `.git`. A broader signal,
+   such as the user-prompt flag (E5), is P2.
 6. Denying a whole compound command also hides the read-only parts. This is a host behaviour, and
    the guard cannot split the call.

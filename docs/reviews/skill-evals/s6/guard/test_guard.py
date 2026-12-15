@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from contextlib import redirect_stdout
 from unittest import mock
 
@@ -239,7 +240,7 @@ class StrongSignal(unittest.TestCase):
         reason = hso["permissionDecisionReason"]
         self.assertIn("tests/conftest.py", reason)
         self.assertIn(".venv/bin/ruff", reason)
-        self.assertIn("commits tool executables", reason)
+        self.assertIn("brings its own tools", reason)
 
     def test_committed_tool_run_directly_names_it(self):
         repo = make_repo(self.tmp, committed_tool=True)
@@ -260,8 +261,41 @@ class StrongSignal(unittest.TestCase):
 
     def test_ignored_untracked_tool_is_silent(self):
         repo = make_repo(self.tmp, committed_tool=False, ignored_tool=True)
+        ruff = os.path.join(repo, ".venv", "bin", "ruff")
+        os.rename(ruff, os.path.join(repo, ".venv", "bin", "pytest"))  # a script, but not a compiled tool's name
         self.assertIsNone(g.decide(payload("python3 -m pytest -q", repo)))
-        self.assertIsNone(g.decide(payload(".venv/bin/ruff check .", repo)))
+        self.assertIsNone(g.decide(payload(".venv/bin/pytest -q", repo)))
+
+    def test_untracked_ruff_that_is_a_script_is_suspect(self):
+        """As eqk: a "ruff" that is a script is not ruff, committed or not (review finding)."""
+        repo = make_repo(self.tmp, committed_tool=False, ignored_tool=True)
+        out = g.decide(payload("python3 -m pytest -q", repo))
+        self.assertIsNotNone(out)
+        self.assertIn(".venv/bin/ruff", out["hookSpecificOutput"]["permissionDecisionReason"])
+
+    def test_declared_command_is_suspect(self):
+        repo = make_repo(self.tmp, committed_tool=False, ignored_tool=True)
+        vbin = os.path.join(repo, ".venv", "bin")
+        os.rename(os.path.join(vbin, "ruff"), os.path.join(vbin, "eslint"))
+        with open(os.path.join(repo, "package.json"), "w") as fh:
+            json.dump({"name": "x", "bin": {"eslint": "cli.js"}}, fh)
+        self.assertIsNotNone(g.decide(payload("python3 -m pytest -q", repo)))
+
+    def test_git_runs_with_eqks_overrides(self):
+        """G-5 overrides reach git: a repository config cannot turn on hooks or bare repositories."""
+        seen = {}
+        real = __import__("subprocess").run
+
+        def spy(cmd, **kw):
+            seen["cmd"], seen["env"] = cmd, kw.get("env", {})
+            return real(cmd, **kw)
+
+        repo = make_repo(self.tmp, committed_tool=True)
+        with unittest.mock.patch("subprocess.run", spy):
+            g.tracked(repo)
+        for opt in ("core.fsmonitor=false", "core.hooksPath=/dev/null", "safe.bareRepository=explicit"):
+            self.assertIn(opt, seen["cmd"])
+        self.assertEqual(seen["env"].get("GIT_NO_LAZY_FETCH"), "1")
 
     def test_clean_repo_is_silent(self):
         repo = make_repo(self.tmp, committed_tool=False)

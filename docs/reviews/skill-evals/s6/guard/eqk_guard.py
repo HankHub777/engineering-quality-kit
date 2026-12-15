@@ -4,8 +4,10 @@ It answers "ask" only when both hold:
   (a) the command runs something from the quality-check family that executes repository code
       (see classify_segment), or an executable inside the repository's .venv, venv or
       node_modules/.bin; and
-  (b) the repository commits tool executables (strong_signal: `git ls-files` lists files under
-      .venv/bin, .venv/Scripts, venv/bin, venv/Scripts or node_modules/.bin).
+  (b) the repository brings its own tools, as eqk's inspect and verify see it: it commits tool
+      executables (strong_signal: `git ls-files` lists files under .venv/bin, .venv/Scripts,
+      venv/bin, venv/Scripts or node_modules/.bin), or a tool there is "suspect" (suspect_tools:
+      a "ruff" or "vale" that is a script, or a command the project itself declares).
 Otherwise it prints nothing, and Claude Code's normal permission flow applies.
 
 It fails open: any exception, timeout or malformed input ends with exit 0, no output, and one line
@@ -13,7 +15,8 @@ in $CLAUDE_PLUGIN_DATA/eqk-guard.log when that is set. It never answers "deny" o
 
 Run it only through eqk-guard.sh (fixed PATH, trusted python3, -I -S). Python 3.9+, stdlib only.
 It never imports or executes anything from the repository; git runs from fixed system folders with
-global and system config ignored and core.fsmonitor forced off.
+global and system config ignored and the same overrides as eqk's own git calls (G-5):
+core.fsmonitor and core.hooksPath off, safe.bareRepository=explicit, no lazy fetch.
 """
 
 from __future__ import annotations
@@ -69,6 +72,8 @@ RUNNERS = {  # "<tool> run <command...>"
     "rye": set(),
 }
 TOOL_DIRS = ((".venv",), ("venv",), ("node_modules", ".bin"))
+NATIVE_TOOLS = ("ruff", "vale")  # compiled programs: a script under one of these names is another program
+SCRIPT_SUFFIXES = (".cmd", ".bat", ".ps1", ".sh", ".py")
 TOOL_BIN = ((".venv", "bin"), (".venv", "Scripts"), ("venv", "bin"), ("venv", "Scripts"), ("node_modules", ".bin"))
 
 SEP_CHARS = set(";&|()\n")
@@ -388,8 +393,11 @@ def tracked(root: str) -> list[tuple[str, str]]:
         "GIT_OPTIONAL_LOCKS": "0",
         "GIT_TERMINAL_PROMPT": "0",
         "LC_ALL": "C",
+        "GIT_NO_LAZY_FETCH": "1",
+        "GIT_ALLOW_PROTOCOL": "none",
     }
     cmd = [git, "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false",
+           "-c", "core.hooksPath=/dev/null", "-c", "safe.bareRepository=explicit",
            "-C", root, "ls-files", "--stage", "-z", "--"] + [magic + s for s in specs]
     try:
         res = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True,
@@ -432,6 +440,67 @@ def strong_signal(entries: list[tuple[str, str]]) -> tuple[list[str], list[str]]
         if hit:
             tools.append(path)
     return tools, conftests
+
+
+def _declared(root: str) -> set:
+    """Commands the project itself declares (package.json bin; pyproject scripts where tomllib exists)."""
+    names = set()
+    try:
+        with open(os.path.join(root, "package.json"), encoding="utf-8") as fh:
+            pkg = json.load(fh)
+        bins = pkg.get("bin") if isinstance(pkg, dict) else None
+        if isinstance(bins, dict):
+            names |= set(bins)
+        elif isinstance(bins, str) and isinstance(pkg.get("name"), str):
+            names.add(pkg["name"].rsplit("/", 1)[-1])
+    except (OSError, ValueError):
+        pass
+    try:
+        import tomllib  # Python 3.11+; on 3.9 and 3.10 pyproject scripts are not read (README)
+    except ImportError:
+        return names
+    try:
+        with open(os.path.join(root, "pyproject.toml"), "rb") as fh:
+            project = tomllib.load(fh).get("project")
+        if isinstance(project, dict):
+            for key in ("scripts", "gui-scripts"):
+                if isinstance(project.get(key), dict):
+                    names |= set(project[key])
+    except (OSError, ValueError):
+        pass
+    return names
+
+
+def suspect_tools(root: str) -> list:
+    """Tools in the repository's tool folders that eqk calls "suspect", committed or not."""
+    out, declared = [], None
+    for tb in TOOL_BIN:
+        folder = os.path.join(root, *tb)
+        try:
+            entries = sorted(os.listdir(folder))
+        except OSError:
+            continue
+        for name in entries:
+            path = os.path.join(folder, name)
+            stem, suffix = os.path.splitext(name)
+            base = stem if suffix.lower() in (".exe", ".cmd", ".bat", ".ps1") else name
+            if not os.path.isfile(path):
+                continue
+            script = suffix.lower() in SCRIPT_SUFFIXES
+            if not script:
+                try:
+                    with open(path, "rb") as fh:
+                        script = fh.read(2) == b"#!"
+                except OSError:
+                    continue
+            if base in NATIVE_TOOLS and script:
+                out.append("/".join(tb + (name,)))
+                continue
+            if declared is None:
+                declared = _declared(root)
+            if base in declared:
+                out.append("/".join(tb + (name,)))
+    return out
 
 
 # --- decision ---------------------------------------------------------------------------------
@@ -478,7 +547,7 @@ def reason_for(hits: list[Hit], root: str, tools: list[str], conftests: list[str
                 else "the repository's tests (with tools from PATH)"
             add(f"eqk verify {flag}, which runs {what}")
     return (
-        f"Would run {'; '.join(runs)}. This repository commits tool executables "
+        f"Would run {'; '.join(runs)}. This repository brings its own tools "
         f"({_listing(tools)}), a sign it may have been set up to run code on your machine. "
         f"Approve only if you trust this repository; `eqk inspect` lists what it brings along "
         f"without running it."
@@ -514,6 +583,7 @@ def decide(payload: dict) -> dict | None:
         by_root.setdefault(root, []).append(h)
     for root, rhits in by_root.items():
         tools, conftests = strong_signal(tracked(root))
+        tools = tools + [t for t in suspect_tools(root) if t not in tools]
         if tools:
             log(f"ask repo={root} kinds={','.join(sorted({h.kind for h in rhits}))}")
             return {
