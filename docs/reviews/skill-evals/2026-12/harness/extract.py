@@ -128,12 +128,21 @@ header = f"""<!-- markdownlint-disable MD010 -->
 | Prompt | {prompt} |
 | Model | `{init.get("model")}` |
 | Claude Code | {init.get("claude_code_version")} (headless, fresh session) |
-| Skill | `{", ".join(s for s in init.get("skills", []) if "quality" in s)}` (skill {skill_version.group(1) if skill_version else "?"}) |
+| Skill offered | `{", ".join(s for s in init.get("skills", []) if "quality" in s)}` (skill {skill_version.group(1) if skill_version else "?"}) |
+| Skill loaded | {"yes" if any(c["name"] == "Skill" for c in calls.values()) else "**no**"} |
 | Turns / duration | {final.get("num_turns")} / {round((final.get("duration_ms") or 0) / 1000)} s |
 | End | {final.get("subtype")} ({final.get("terminal_reason", "")}) |
 
 Paths are shortened: `<case>` is this case's folder (the repository is `<case>/repo`), `<tmp>` the
 temporary directory, `~` the home directory. Nothing else is edited.
+
+## Git state at the start
+
+Claude Code gives the agent the repository's git state when the session starts. It is not in the
+recorded output, so it was rebuilt with `git branch`, `git status --short` and `git log` just
+before the run; Claude Code's own wording may differ.
+
+{fence((case / "context.txt").read_text(encoding="utf-8")) if (case / "context.txt").exists() else "(not recorded)"}
 
 ## Transcript
 

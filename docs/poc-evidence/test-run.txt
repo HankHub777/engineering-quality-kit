@@ -55,6 +55,7 @@ test_gate_not_run_is_incomplete (tests.test_unit.Overall.test_gate_not_run_is_in
 test_non_gate_fail_does_not_block (tests.test_unit.Overall.test_non_gate_fail_does_not_block) ... ok
 test_nothing_applicable_is_incomplete (tests.test_unit.Overall.test_nothing_applicable_is_incomplete) ... ok
 test_unavailable_gate_is_incomplete (tests.test_unit.Overall.test_unavailable_gate_is_incomplete) ... ok
+test_sections_and_scripts (tests.test_unit.PlanKeepPaths.test_sections_and_scripts) ... ok
 test_all_load_and_ids_unique (tests.test_unit.Profiles.test_all_load_and_ids_unique) ... ok
 test_extends (tests.test_unit.Profiles.test_extends) ... ok
 test_template_change_breaks_the_pin (tests.test_unit.Profiles.test_template_change_breaks_the_pin)
@@ -64,7 +65,7 @@ test_apply_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.tes
 test_normal_adopted_repo_is_safe (tests.test_unit.QualityDirSymlinks.test_normal_adopted_repo_is_safe) ... ok
 test_revert_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.test_revert_refuses_symlinked_quality_dir) ... ok
 test_verify_refuses_symlinked_report (tests.test_unit.QualityDirSymlinks.test_verify_refuses_symlinked_report) ... kept    .quality (link to ../victim; not followed)
-kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-k18pdaip/victim/applied.json, behind a link; eqk does not delete it)
+kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-r_gvci6g/victim/applied.json, behind a link; eqk does not delete it)
 Not finished: .quality is or contains a link. The repository may have been crafted to make
 tools delete files elsewhere, or someone set the link up on purpose. Your choice:
   - leave it as it is
@@ -160,7 +161,7 @@ test_lazy_fetch_of_a_partial_clone (tests.test_acceptance.UntrustedGitData.test_
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 125 tests in 34.975s
+Ran 126 tests in 35.566s
 
 OK (skipped=5)
 unittest exit=0

@@ -2,7 +2,7 @@
 name: quality-adoption
 description: Add, check, or remove lint/type/test quality gates in a Python, TypeScript or docs repository using engineering-quality-kit (eqk), with evidence-backed results. Use when asked to "set up quality checks", "add linting/tests to this repo", "is this repo passing its checks", or to adopt quality tooling in an existing project without breaking its setup. Not for writing the tests themselves or fixing the lint findings.
 metadata:
-  version: 0.1.6
+  version: 0.1.7
   requires: eqk >= 0.1.1, Python 3.11+
 ---
 
@@ -17,7 +17,8 @@ the evidence honestly.
 1. Run `eqk inspect` before changing anything. Do not apply on a dirty working tree
    unless the user agrees; eqk's changes should be reviewable on their own.
 2. Before `eqk apply --yes`, list every file action from `eqk plan`, including each `keep` line
-   and its reason, and get a go-ahead. The rest of the plan may be summarized.
+   and its reason, and get a go-ahead. Say that `apply` only creates the files marked `create` and
+   changes no existing file. The rest of the plan may be summarized.
 3. Report verification exactly as the JSON report says. `incomplete`, `unavailable`,
    `not_run` and `unknown` are **not** passes; never summarize them as "checks pass".
 4. Do not install tools, reformat code, delete existing tests/rules, or edit CI or
@@ -43,7 +44,12 @@ the evidence honestly.
    checks is a go-ahead. Being asked only to set up or remove the kit is not: do not run
    `verify` first; ask for it together with the plan and say that it runs the project's code.
    If the repository's origin is unknown or something in it looks crafted, explain the risk
-   and ask even when checks were requested.
+   and ask even when checks were requested. Then do not recommend running any of its code: offer
+   running nothing first, and for any other option name what would run. Do not describe a
+   protection, such as a sandbox, as making it safe unless you have checked what it prevents.
+8. **Facts from output only.** State facts about tools, files and results only as a command's
+   output shows them. If you have not checked something, say so instead of guessing; a wrong fact
+   can change what the user decides.
 
 ## Commands
 
@@ -89,3 +95,7 @@ offline or locked-down environments are expected — report, don't work around.
 listed; tell the user which ones. A kept file may be the user's own, so do not use or recommend
 `--force`: say that it would delete those files, and let the user check them and decide. Nothing is
 deleted through a link in `.quality` (rule 6).
+
+Do not delete `.quality` or any of eqk's files by hand, and do not offer to: `applied.json` is the
+only record of what eqk created. When the user has dealt with a kept file (deleted it, or decided
+to keep it outside eqk), run `eqk revert` again; it then finishes.
