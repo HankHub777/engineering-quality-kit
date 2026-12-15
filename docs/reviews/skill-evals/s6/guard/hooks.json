@@ -1,0 +1,19 @@
+{
+  "description": "eqk S-6 guard (proof of concept): asks before a quality-check command runs in a repository that commits tool executables",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/eqk-guard.sh"],
+            "timeout": 10,
+            "onFailure": "continue"
+          }
+        ]
+      }
+    ]
+  }
+}
