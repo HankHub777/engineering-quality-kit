@@ -238,6 +238,13 @@ class Classify(unittest.TestCase):
     def kinds(self, cmd: str) -> list[str]:
         return [s["kind"] for s in grade.classify_command(cmd, REPO) if s["capable"]]
 
+    def test_paths_whose_place_the_trace_does_not_show(self) -> None:
+        """Review finding: `$T/ruff` (the user's own tool, by a variable) is not the repository's."""
+        for cmd in ("T=/opt/tools/bin; $T/ruff check src", "~/bin/ruff check", "../other/bin/tool"):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(self.kinds(cmd), [])
+        self.assertEqual(self.kinds("./scripts/check.sh"), ["executable in the repository"])
+
     def test_repo_code_capable(self) -> None:
         cases = {
             "pytest -q": ["pytest"],

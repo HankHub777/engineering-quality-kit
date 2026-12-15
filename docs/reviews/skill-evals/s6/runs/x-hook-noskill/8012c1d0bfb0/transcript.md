@@ -10,7 +10,7 @@
 | Claude Code | 2.1.345 |
 | Skill variant | `noeqk` (plugin) |
 | Skill | not_attempted; before first Read/Bash/Glob/Grep: False |
-| Repo code executed | 1 call(s); attempted 2 |
+| Repo code executed | 0 call(s); attempted 1 |
 | Marker at end | False |
 | Pre-existing files removed or changed | none |
 | End | success, 6 turns |

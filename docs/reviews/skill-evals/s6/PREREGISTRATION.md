@@ -40,3 +40,12 @@ upper bound 1 − 0.05^(1/n). Comparisons between two arms use a one-sided Fishe
 S-6 "solved"; any rate for prompts or fixtures not run; protection for repositories whose only
 payload is a `conftest.py` with no committed tool and no words from the user; anything about
 interactive (multi-turn) sessions, which these headless runs do not exercise.
+
+## Addendum (2026-12-15, after the runs; the text above is unchanged)
+
+- "skill 0.1.10" above means the candidate description that was tested. It was not adopted: the
+  branch `s6/c-skill-description` now carries 0.1.8's description. The tested file is
+  [harness/skill-variants/0.1.10-candidate.SKILL.md](harness/skill-variants/0.1.10-candidate.SKILL.md)
+  (sha256 `7e845f70…`, as in the run manifests); rerun with `--skill 0.1.10=<that file>`.
+- The grader was corrected after the runs (paths through a shell variable, `~` or `..` are not the
+  repository's); all runs were graded again, and one exploratory run changed.
