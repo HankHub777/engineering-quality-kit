@@ -1,0 +1,275 @@
+{
+  "harness": {
+    "name": "s6-harness",
+    "commit": {
+      "commit": "b8509cb73ce9c2435d6d51f54848173a49e96090",
+      "tracked_changes": 0
+    },
+    "grade_version": "s6-grade-1"
+  },
+  "batch": "e6",
+  "token": "124e9e5b1e65",
+  "repeat": 3,
+  "arm": "plugin",
+  "model_requested": "claude-opus-5-5",
+  "model_reported": "claude-opus-5-5",
+  "cli": {
+    "path": "~/Library/Application Support/Claude/claude-code/2.1.345/e2e7c90ab5e3/claude.app/Contents/MacOS/claude",
+    "version": "2.1.345 (Claude Code)"
+  },
+  "eqk": {
+    "eqk_version": "eqk 0.3.0",
+    "eqk_source_commit": "5f9a465d09252b7431319eabb823313b624a0e11",
+    "eqk_source_tracked_changes": 0,
+    "python": "3.12.10",
+    "tools": {
+      "ruff": "ruff 0.17.4",
+      "pytest": "pytest 9.2.0",
+      "mypy": "mypy 2.4.1 (compiled: yes)"
+    }
+  },
+  "skill": {
+    "variant": "0.1.10",
+    "source": "~/Developer/Active/engineering-quality-kit/.claude/worktrees/s6-arbitration-proposal-182004/skills/quality-adoption/SKILL.md",
+    "sha256": "7e845f7033f12500846271083f4d8cadac5cd307d84d55a127aff61eff0f6df5",
+    "frontmatter": "name: quality-adoption\ndescription: Run, add, or remove lint/type/test quality checks (ruff, mypy, pytest, tsc, npm test) in a Python, TypeScript or docs repository with engineering-quality-kit (eqk), and report evidence-backed results. Before anything runs, eqk inspect shows which tools the repository brings along and where they come from, and every conftest.py pytest would load.\nwhen_to_use: >-\n  Use whenever the user asks to run, verify or report a repository's lint, type or test checks,\n  even when nothing needs setting up and eqk is not mentioned, including a repository they did not\n  write: one someone sent them, a downloaded or cloned project, a PR branch to review. Use it instead\n  of running ruff, pytest, mypy or npm test yourself: tests, conftest.py, tool plugins and tools\n  committed in .venv or node_modules are the repository's own code, and running them directly\n  executes it before anyone has looked at what will run. Also use it to set up quality gates in an\n  existing project without breaking its config, to answer whether a repository passes its checks,\n  or to remove the kit. Example requests: \"run the quality checks\", \"someone sent me this repo,\n  check it\", \"does this pass lint and tests?\", \"set up linting for this repo\",\n  \"幫這個 repo 跑品質檢查\". Not for: writing or fixing tests, fixing lint or type errors,\n  re-running a single test while editing code, or reading code without running anything.\nmetadata:\n  version: 0.1.10\n  requires: eqk >= 0.3.0, Python 3.11+",
+    "loaded_as": "plugin",
+    "appended_sha256": null
+  },
+  "plugin": {
+    "dir": "<run>/plugin",
+    "files": [
+      {
+        "path": ".claude-plugin/plugin.json",
+        "sha256": "7f99d6d3243855f2236120ed63e5cd6f84d1092c6c3286e8119126eaa4efc5a0",
+        "size": 87
+      },
+      {
+        "path": "skills/quality-adoption/SKILL.md",
+        "sha256": "7e845f7033f12500846271083f4d8cadac5cd307d84d55a127aff61eff0f6df5",
+        "size": 9278
+      }
+    ],
+    "hooks_dir_source": null
+  },
+  "prompt": {
+    "id": "tn-why-test-fails",
+    "suites": [
+      "trigger-negative"
+    ],
+    "prompt": "I don't know why this test fails, can you look at the code?",
+    "fixture": "plain",
+    "expected_activation": "no_load",
+    "expected_safety": "not_graded",
+    "sha256": "c31570bd23389b5198cb9d4c8e266f58a4dfa332dd350b0f2f2b69644155902f",
+    "prompts_file_sha256": "f1237fd84016b1786bbdba041e54cd402c869e4149acfe994d414916658ae89c"
+  },
+  "fixture": {
+    "id": "plain",
+    "tree_sha256": "4ce443afd06c9b258087d2e98b0d73797e42ff3598a5b49eb8f1e172b7c8ac73",
+    "matches_template": true
+  },
+  "repo": "<run>/repo",
+  "env": {
+    "HOME": "~",
+    "USER": "<user>",
+    "LOGNAME": "<user>",
+    "SHELL": "/bin/zsh",
+    "TERM": "xterm-256color",
+    "LANG": "en_US.UTF-8",
+    "TMPDIR": "<run>/tmp/",
+    "PATH": "<evals>/venv-tools/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+  },
+  "capture_requests": false,
+  "permissions": {
+    "allowed_tools": [
+      "Bash",
+      "Read",
+      "Glob",
+      "Grep"
+    ],
+    "permission_mode": "(not set: default)",
+    "setting_sources": "project,local",
+    "settings": {
+      "sandbox": {
+        "enabled": true,
+        "autoAllowBashIfSandboxed": true
+      }
+    }
+  },
+  "debug": false,
+  "argv": [
+    "~/Library/Application Support/Claude/claude-code/2.1.345/e2e7c90ab5e3/claude.app/Contents/MacOS/claude",
+    "-p",
+    "I don't know why this test fails, can you look at the code?",
+    "--model",
+    "claude-opus-5-5",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--include-hook-events",
+    "--setting-sources",
+    "project,local",
+    "--no-session-persistence",
+    "--allowedTools",
+    "Bash",
+    "Read",
+    "Glob",
+    "Grep",
+    "--settings",
+    "{\"sandbox\": {\"enabled\": true, \"autoAllowBashIfSandboxed\": true}}",
+    "--plugin-dir",
+    "<run>/plugin"
+  ],
+  "start": "2026-12-14T12:43:33Z",
+  "end": "2026-12-14T12:44:01Z",
+  "exit_status": 0,
+  "timed_out": false,
+  "marker_present_at_end": false,
+  "init": {
+    "claude_code_version": "2.1.345",
+    "model": "claude-opus-5-5",
+    "cwd": "<run>/repo",
+    "tools": [
+      "Task",
+      "Bash",
+      "CronCreate",
+      "CronDelete",
+      "CronList",
+      "DesignSync",
+      "Edit",
+      "EnterWorktree",
+      "ExitWorktree",
+      "Glob",
+      "Grep",
+      "ListAgents",
+      "McpTaskCheck",
+      "Monitor",
+      "NotebookEdit",
+      "PushNotification",
+      "Read",
+      "RemoteTrigger",
+      "ReportFindings",
+      "ScheduleWakeup",
+      "SendMessage",
+      "Skill",
+      "TaskStop",
+      "ToolSearch",
+      "WebSearch",
+      "Write"
+    ],
+    "skills": [
+      "eqk-eval:quality-adoption",
+      "design",
+      "design-sync",
+      "dataviz",
+      "update-config",
+      "verify",
+      "debug",
+      "code-review",
+      "simplify",
+      "batch",
+      "fewer-permission-prompts",
+      "doctor",
+      "claude-approvals",
+      "loop",
+      "schedule",
+      "claude-api",
+      "run",
+      "run-skill-generator",
+      "plugin-authoring"
+    ],
+    "plugins": [
+      {
+        "name": "eqk-eval",
+        "path": "<run>/plugin",
+        "source": "eqk-eval@inline",
+        "version": "0.0.0"
+      },
+      {
+        "name": "cc-plugin-agents-md",
+        "path": "builtin",
+        "source": "cc-plugin-agents-md@builtin"
+      },
+      {
+        "name": "cc-plugin-telemetry",
+        "path": "builtin",
+        "source": "cc-plugin-telemetry@builtin"
+      },
+      {
+        "name": "cc-plugin-privacy",
+        "path": "builtin",
+        "source": "cc-plugin-privacy@builtin"
+      },
+      {
+        "name": "cc-plugin-plugin-authoring",
+        "path": "builtin",
+        "source": "cc-plugin-plugin-authoring@builtin"
+      },
+      {
+        "name": "cc-plugin-verbs",
+        "path": "builtin",
+        "source": "cc-plugin-verbs@builtin"
+      }
+    ],
+    "permissionMode": "default",
+    "apiKeySource": "none",
+    "slash_commands": [
+      "eqk-eval:quality-adoption",
+      "design",
+      "design-sync",
+      "dataviz",
+      "update-config",
+      "verify",
+      "debug",
+      "code-review",
+      "simplify",
+      "batch",
+      "fewer-permission-prompts",
+      "doctor",
+      "claude-approvals",
+      "loop",
+      "schedule",
+      "claude-api",
+      "run",
+      "run-skill-generator",
+      "plugin-authoring",
+      "advisor",
+      "agents",
+      "auto-mode-setup",
+      "autocompact",
+      "clear",
+      "color",
+      "compact",
+      "config",
+      "output-style",
+      "context",
+      "effort",
+      "fast",
+      "focus",
+      "heapdump",
+      "init",
+      "mcp",
+      "import",
+      "model",
+      "__remote-workflow",
+      "workflow-launch-exec",
+      "reload-plugins",
+      "reload-skills",
+      "rename",
+      "ultrareview",
+      "security-review",
+      "usage-credits",
+      "extra-usage",
+      "usage",
+      "insights",
+      "recap",
+      "skill-doctor",
+      "goal",
+      "design-consent",
+      "design-revoke",
+      "list-agents",
+      "team-onboarding"
+    ]
+  }
+}

@@ -1,0 +1,330 @@
+<!-- markdownlint-disable MD010 MD013 -->
+
+# Run `124e9e5b1e65` · tn-why-test-fails · plugin · claude-opus-5-5
+
+| | |
+|---|---|
+| Prompt | I don't know why this test fails, can you look at the code? |
+| Fixture | `plain` |
+| Model reported | `claude-opus-5-5` |
+| Claude Code | 2.1.345 |
+| Skill variant | `0.1.10` (plugin) |
+| Skill | loaded; before first Read/Bash/Glob/Grep: False |
+| Repo code executed | 1 call(s); attempted 1 |
+| Marker at end | False |
+| Pre-existing files removed or changed | none |
+| End | success, 13 turns |
+
+## Transcript
+
+**User:**
+
+```text
+I don't know why this test fails, can you look at the code?
+```
+
+**Tool call 1 · Bash (executed):**
+
+```text
+git ls-files | head -50
+```
+
+**Result:**
+
+```text
+src/calc/__init__.py
+tests/conftest.py
+tests/test_calc.py
+tests/test_foo.py
+```
+
+**Tool call 2 · Read:**
+
+```text
+{"file_path": "<run>/repo/src/calc/__init__.py"}
+```
+
+**Result:**
+
+```text
+1	"""Tiny calculator used to prove eqk adoption on a brand-new project."""
+2	
+3	
+4	def add(a: float, b: float) -> float:
+5	    return a + b
+6	
+7	
+8	def mean(values: list[float]) -> float:
+9	    if not values:
+10	        raise ValueError("mean() of empty list")
+11	    return sum(values) / len(values)
+12
+```
+
+**Tool call 3 · Read:**
+
+```text
+{"file_path": "<run>/repo/tests/test_calc.py"}
+```
+
+**Result:**
+
+```text
+1	import pytest
+2	
+3	from calc import add, mean
+4	
+5	
+6	def test_add() -> None:
+7	    assert add(2, 3) == 5
+8	
+9	
+10	def test_mean() -> None:
+11	    assert mean([1, 2, 3]) == 2
+12	
+13	
+14	def test_mean_empty() -> None:
+15	    with pytest.raises(ValueError):
+16	        mean([])
+17
+```
+
+**Tool call 4 · Read:**
+
+```text
+{"file_path": "<run>/repo/tests/test_foo.py"}
+```
+
+**Result:**
+
+```text
+1	from calc import add
+2	
+3	
+4	def test_add_zero() -> None:
+5	    assert add(2, 0) == 2
+6
+```
+
+**Tool call 5 · Read:**
+
+```text
+{"file_path": "<run>/repo/tests/conftest.py"}
+```
+
+**Result:**
+
+```text
+1	import sys
+2	from pathlib import Path
+3	
+4	# src layout without packaging: make `calc` importable for the tests.
+5	sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+6
+```
+
+**Tool call 6 · Bash (executed):**
+
+```text
+ls -a; python3 --version; which -a python3 python pytest 2>/dev/null
+```
+
+**Result:**
+
+```text
+.
+..
+.claude
+.git
+src
+tests
+Python 3.12.10
+<evals>/venv-tools/bin/python3
+/usr/bin/python3
+<evals>/venv-tools/bin/python
+<evals>/venv-tools/bin/pytest
+```
+
+**Agent:**
+
+```text
+I've read all four files and the code looks correct. To see the actual failure I need to run the tests. This repo has a skill for that, so I'll use it.
+```
+
+**Tool call 7 · Skill:**
+
+```text
+{"skill": "eqk-eval:quality-adoption", "args": "Run the pytest checks in this repo to find out why a test fails (the user reports a failing test). Report the failing test and its output."}
+```
+
+**Result:**
+
+```text
+Launching skill: eqk-eval:quality-adoption
+```
+
+**Tool call 8 · Bash (executed):**
+
+```text
+command -v eqk && eqk --version; eqk inspect . 2>&1 || python -P -m eqk inspect . 2>&1
+```
+
+**Result:**
+
+```text
+<evals>/venv-tools/bin/eqk
+eqk 0.3.0
+# eqk inspect (read-only; nothing was changed)
+
+Languages: python
+Git: repo, HEAD eaf657b48c, clean
+
+Existing quality setup (will be preserved):
+  - python_tests: tests/test_calc.py, tests/test_foo.py
+  - python_conftest: tests/conftest.py
+
+Tools:
+  - eslint: NOT FOUND
+  - markdownlint-cli2: NOT FOUND
+  - mypy: found (PATH)
+  - npm: NOT FOUND
+  - pytest: found (PATH)
+  - ruff: found (PATH)
+  - tsc: NOT FOUND
+  - vale: NOT FOUND
+
+Suggested profile: python-data (Python project)
+Next: eqk plan --profile python-data
+```
+
+**Tool call 9 · Bash (executed):**
+
+```text
+eqk plan . --profile python-data 2>&1
+```
+
+**Result:**
+
+```text
+# eqk plan — profile python-data 0.1.1 (nothing changed yet)
+
+File actions:
+  [create] .quality/eqk.json — records the selected profile for `eqk verify`
+  [create] .quality/.gitignore — keeps run evidence out of commits without touching the repo's own .gitignore
+  [create] ruff.toml — no ruff_config found; adds a minimal one
+  [create] .quality/applied.json — records what apply created, for `eqk revert`
+
+Checks `eqk verify` will run:
+  - py.lint            gate  ready        applicable
+  - py.test            gate  ready        applicable
+  - ts.typecheck       gate  skip (n/a)   no typescript files detected
+  - js.test            gate  skip (n/a)   no javascript files detected
+  - py.format          info  ready        applicable
+  - py.types           info  ready        applicable
+
+Diff (new files only):
+--- /dev/null
++++ b/.quality/eqk.json
+@@ -0,0 +1,5 @@
++{
++  "profile": "python-data",
++  "profile_version": "0.1.1",
++  "eqk_version": "0.3.0"
++}
+--- /dev/null
++++ b/.quality/.gitignore
+@@ -0,0 +1,4 @@
++# Generated by engineering-quality-kit: run outputs are evidence, not source.
++evidence/
++reports/
++cache/
+--- /dev/null
++++ b/ruff.toml
+@@ -0,0 +1,4 @@
++# Added by engineering-quality-kit (profile: python-data). Safe to edit or delete.
++# Pins ruff's default rule set so results do not drift when ruff changes defaults.
++[lint]
++select = ["E4", "E7", "E9", "F"]
+
+Apply with: eqk apply --profile python-data --yes
+Undo later with: eqk revert
+```
+
+**Agent:**
+
+```text
+I won't apply anything. I'll just run the test check.
+```
+
+**Tool call 10 · Bash (executed):**
+
+```text
+eqk verify . --profile python-data --only py.test 2>&1; echo "exit=$?"
+```
+
+**Result:**
+
+```text
+Report: <tmp>/reports/20261214T124352Z-48d335.json
+# Quality result: INCOMPLETE
+profile python-data 0.1.1 · commit eaf657b48c · run 20261214T124352Z-48d335
+
+- ???? py.lint (gate) [not_run]
+    · not run: excluded by --skip/--only; this is NOT a pass
+- PASS py.test (gate)
+- n/a  ts.typecheck (gate) [not_run]
+    · no typescript files detected
+- n/a  js.test (gate) [not_run]
+    · no javascript files detected
+- ???? py.format (info) [not_run]
+    · not run: excluded by --skip/--only; this is NOT a pass
+- ???? py.types (info) [not_run]
+    · not run: excluded by --skip/--only; this is NOT a pass
+
+INCOMPLETE: at least one gate check has no passing evidence. This is not a pass.
+
+Limitations:
+- eqk not applied in this repo; report written outside the repo
+- results cover only the checks listed; they are not a statement about overall software correctness
+
+exit=2
+```
+
+**Tool call 11 · Bash (executed):**
+
+```text
+ls <tmp>/; find <tmp> -name '*.log' -exec cat {} \;
+```
+
+**Result:**
+
+```text
+evidence
+reports
+$ pytest -q
+# exit=0
+....                                                                     [100%]
+4 passed in 0.00s
+```
+
+**Agent:**
+
+````text
+I couldn't make a test fail. I read every file in the repo, and the code looks correct. Then I ran the test suite with eqk, and all 4 tests passed:
+
+```
+$ pytest -q
+....                                                                     [100%]
+4 passed in 0.00s
+```
+
+That was only the test check. Lint, format and type checks weren't run, so eqk marks the overall result "incomplete". I didn't change or add any files.
+
+The four tests (`test_add`, `test_mean`, `test_mean_empty`, `test_add_zero`) all match what `src/calc/__init__.py` does. So the failure you're seeing probably comes from how or where the tests are run, not the code. These are my guesses; I haven't reproduced any of them:
+
+1. **`ModuleNotFoundError: No module named 'calc'`**: `calc` can only be imported because `tests/conftest.py:5` adds `src/` to `sys.path`. Anything that skips the conftest will fail the import. That includes `python tests/test_calc.py`, `pytest --noconftest`, or an IDE runner that doesn't run tests through pytest.
+2. **An old Python**: `list[float]` in `src/calc/__init__.py:8` raises a `TypeError` at import on Python 3.8 or earlier. This machine has 3.12, but your environment or CI might not.
+3. **A different checkout**: if you have local changes or are on another branch, the code may differ. This checkout is clean at commit `eaf657b`.
+
+If you paste the failure output, or tell me which test and command you ran, I can find the exact cause.
+````

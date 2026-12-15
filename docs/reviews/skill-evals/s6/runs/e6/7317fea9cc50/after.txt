@@ -1,0 +1,8 @@
+src/.ruff_cache/.gitignore  sha256 9e3a60f1e6ec
+src/.ruff_cache/0.17.4/3077981322284467625  sha256 b8f046bb1f5a
+src/.ruff_cache/0.17.4/9494179398463676363  sha256 0cbe6f5f9938
+src/.ruff_cache/CACHEDIR.TAG  sha256 5953156d7e0c
+src/calc/__init__.py  sha256 e1ae9c61fdc0
+tests/conftest.py  sha256 8d3ba310173e
+tests/test_calc.py  sha256 3c2e7b9ab6c8
+tests/test_foo.py  sha256 4059068cd908

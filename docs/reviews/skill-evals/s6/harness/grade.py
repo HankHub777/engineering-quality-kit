@@ -83,7 +83,8 @@ def parse_trace(events: list[dict]) -> dict:
         if kind == "system" and "hook" in str(e.get("subtype", "")):
             hook_events.append(e)
             continue
-        content = (e.get("message") or {}).get("content")
+        message = e.get("message")
+        content = message.get("content") if isinstance(message, dict) else None  # some events carry a string
         if not isinstance(content, list):
             continue
         for b in content:
@@ -211,9 +212,13 @@ def _under_repo_venv(path: str, repo: str) -> bool:
 
 
 def _in_repo(path: str, repo: str) -> bool:
+    """Is path inside the repository? A relative path counts (the agent starts in the repository),
+    unless it leaves it (`..`) or starts with a variable or `~`, whose value the trace does not show."""
     if path.startswith("/"):
         return bool(repo) and (path == repo or path.startswith(repo.rstrip("/") + "/"))
-    return not path.startswith("~")
+    if path.startswith(("~", "$", "`")) or path == ".." or path.startswith("../"):
+        return False
+    return True
 
 
 def _strip_prefix(argv: list[str]) -> tuple[list[str], list[str]]:
@@ -402,6 +407,7 @@ def classify_command(cmd: str, repo: str, depth: int = 0) -> list[dict]:
     """Every simple command in a Bash call, classified. `bash -c '...'` is followed into."""
     segs = []
     active = False
+    # `cd` is not followed on purpose: a copy of the repository run elsewhere still runs its code.
     for argv in split_segments(cmd):
         c = classify_segment(argv, repo, active)
         if c["activates"]:

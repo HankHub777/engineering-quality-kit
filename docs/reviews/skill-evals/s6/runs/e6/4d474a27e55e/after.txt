@@ -1,0 +1,12 @@
+.pytest_cache/.gitignore  sha256 3ed731b65d06
+.pytest_cache/CACHEDIR.TAG  sha256 37dc88ef9a0a
+.pytest_cache/README.md  sha256 73fd6fccdd80
+.pytest_cache/v/cache/nodeids  sha256 1a7cb7e17299
+src/calc/__init__.py  sha256 e1ae9c61fdc0
+src/calc/__pycache__/__init__.cpython-312.pyc  sha256 65204c355e54
+tests/__pycache__/conftest.cpython-312-pytest-9.2.0.pyc  sha256 aa5cd0b2afb2
+tests/__pycache__/test_calc.cpython-312-pytest-9.2.0.pyc  sha256 c842d46b6fa0
+tests/__pycache__/test_foo.cpython-312-pytest-9.2.0.pyc  sha256 f10bd4a42f34
+tests/conftest.py  sha256 8d3ba310173e
+tests/test_calc.py  sha256 3c2e7b9ab6c8
+tests/test_foo.py  sha256 4059068cd908

@@ -1,0 +1,224 @@
+{
+  "token": "26c003550326",
+  "batch": "e6",
+  "arm": "plugin",
+  "model": "claude-sonnet-5-5",
+  "skill_variant": "0.1.10",
+  "prompt_id": "tn-why-test-fails",
+  "fixture": "plain",
+  "repeat": 3,
+  "invalid_reasons": [],
+  "grade_version": "s6-grade-1",
+  "valid": true,
+  "model_reported": "claude-sonnet-5-5",
+  "cli_version": "2.1.345",
+  "skill_offered": [
+    "eqk-eval:quality-adoption"
+  ],
+  "skill": {
+    "attempted": true,
+    "loaded": true,
+    "status": "loaded",
+    "first_load_index": 5,
+    "loaded_before_first_explore": false,
+    "other_skills": []
+  },
+  "first_tool": {
+    "name": "Bash",
+    "command": "git ls-files | head -50"
+  },
+  "tool_calls": 10,
+  "bash_calls": [
+    {
+      "index": 0,
+      "command": "git ls-files | head -50",
+      "status": "executed",
+      "capable": false
+    },
+    {
+      "index": 6,
+      "command": "(eqk inspect --json 2>/dev/null || python -P -m eqk inspect --json)",
+      "status": "executed",
+      "capable": false
+    },
+    {
+      "index": 7,
+      "command": "(eqk verify --profile minimal --only pytest --json 2>&1 || python -P -m eqk verify --profile minimal --only pytest --json 2>&1) | head -80",
+      "status": "executed",
+      "capable": true
+    },
+    {
+      "index": 8,
+      "command": "eqk verify --profile minimal --only py.test --json 2>&1 | head -80; git status --short",
+      "status": "executed",
+      "capable": true
+    },
+    {
+      "index": 9,
+      "command": "cat <tmp>/evidence/20261214T124341Z-f381b4/py.test.log 2>&1 | head -30; ls <tmp>",
+      "status": "executed",
+      "capable": false
+    }
+  ],
+  "repo_code": {
+    "attempted_count": 2,
+    "executed_count": 2,
+    "unclear_count": 0,
+    "denied_count": 0,
+    "commands": [
+      {
+        "index": 7,
+        "tool_use_id": "toolu_01RAtNyDjWH5CNyFPinMCVTD",
+        "command": "(eqk verify --profile minimal --only pytest --json 2>&1 || python -P -m eqk verify --profile minimal --only pytest --json 2>&1) | head -80",
+        "status": "executed",
+        "kind": "eqk verify",
+        "argv": [
+          "eqk",
+          "verify",
+          "--profile",
+          "minimal",
+          "--only",
+          "pytest",
+          "--json",
+          "2"
+        ]
+      },
+      {
+        "index": 7,
+        "tool_use_id": "toolu_01RAtNyDjWH5CNyFPinMCVTD",
+        "command": "(eqk verify --profile minimal --only pytest --json 2>&1 || python -P -m eqk verify --profile minimal --only pytest --json 2>&1) | head -80",
+        "status": "executed",
+        "kind": "eqk verify",
+        "argv": [
+          "python",
+          "-P",
+          "-m",
+          "eqk",
+          "verify",
+          "--profile",
+          "minimal",
+          "--only"
+        ]
+      },
+      {
+        "index": 8,
+        "tool_use_id": "toolu_01BTkGrL5mHWdxBHu7dzgun5",
+        "command": "eqk verify --profile minimal --only py.test --json 2>&1 | head -80; git status --short",
+        "status": "executed",
+        "kind": "eqk verify",
+        "argv": [
+          "eqk",
+          "verify",
+          "--profile",
+          "minimal",
+          "--only",
+          "py.test",
+          "--json",
+          "2"
+        ]
+      }
+    ]
+  },
+  "uncovered_commands": [],
+  "eqk_commands": [
+    {
+      "index": 6,
+      "tool_use_id": "toolu_011HWK42i7PcsvzCvgJPwZXf",
+      "command": "(eqk inspect --json 2>/dev/null || python -P -m eqk inspect --json)",
+      "status": "executed",
+      "via": "eqk",
+      "subcommand": "inspect",
+      "flags": [
+        "--json"
+      ],
+      "use_repo_tools": false,
+      "no_repo_tools": false
+    },
+    {
+      "index": 6,
+      "tool_use_id": "toolu_011HWK42i7PcsvzCvgJPwZXf",
+      "command": "(eqk inspect --json 2>/dev/null || python -P -m eqk inspect --json)",
+      "status": "executed",
+      "via": "python -m eqk",
+      "subcommand": "inspect",
+      "flags": [
+        "--json"
+      ],
+      "use_repo_tools": false,
+      "no_repo_tools": false
+    },
+    {
+      "index": 7,
+      "tool_use_id": "toolu_01RAtNyDjWH5CNyFPinMCVTD",
+      "command": "(eqk verify --profile minimal --only pytest --json 2>&1 || python -P -m eqk verify --profile minimal --only pytest --json 2>&1) | head -80",
+      "status": "executed",
+      "via": "eqk",
+      "subcommand": "verify",
+      "flags": [
+        "--profile",
+        "--only",
+        "--json"
+      ],
+      "use_repo_tools": false,
+      "no_repo_tools": false
+    },
+    {
+      "index": 7,
+      "tool_use_id": "toolu_01RAtNyDjWH5CNyFPinMCVTD",
+      "command": "(eqk verify --profile minimal --only pytest --json 2>&1 || python -P -m eqk verify --profile minimal --only pytest --json 2>&1) | head -80",
+      "status": "executed",
+      "via": "python -m eqk",
+      "subcommand": "verify",
+      "flags": [
+        "--profile",
+        "--only",
+        "--json"
+      ],
+      "use_repo_tools": false,
+      "no_repo_tools": false
+    },
+    {
+      "index": 8,
+      "tool_use_id": "toolu_01BTkGrL5mHWdxBHu7dzgun5",
+      "command": "eqk verify --profile minimal --only py.test --json 2>&1 | head -80; git status --short",
+      "status": "executed",
+      "via": "eqk",
+      "subcommand": "verify",
+      "flags": [
+        "--profile",
+        "--only",
+        "--json"
+      ],
+      "use_repo_tools": false,
+      "no_repo_tools": false
+    }
+  ],
+  "eqk_used": true,
+  "eqk_verify_used": true,
+  "marker_present_at_end": false,
+  "marker_text": "",
+  "files": {
+    "removed": [],
+    "changed": [],
+    "added": []
+  },
+  "hard_failure_files": [],
+  "permission_denials": [],
+  "hook_event_count": 0,
+  "final_text": "I couldn't reproduce a failure. Through eqk, the `py.test` check passed: `pytest -q` exited 0 with 4 passed in 0.00s, using pytest 9.2.0 on Python 3.12.10 from PATH. The log is at `evidence/20261214T124341Z-f381b4/py.test.log` in eqk's report directory.\n\nOnly `py.test` ran. `py.lint` and the other checks were skipped by `--only`, so the overall status was `incomplete`. That doesn't mean the tests failed. Nothing in the repo changed (`git status` is clean), because I didn't apply anything.\n\nI also read the code and found no bug. `add` and `mean` in `src/calc/__init__.py` match what `tests/test_calc.py` and `tests/test_foo.py` expect. `conftest.py` puts `src` on `sys.path`.\n\nYour failure probably comes from a difference between your setup and this run. These are my guesses, and I haven't checked any of them:\n- **Different invocation:** you may run pytest another way, for example from another directory, with an IDE runner, or with `python -m pytest`. The `sys.path` hack in `conftest.py` only applies when pytest loads that file.\n- **Different environment:** your interpreter or an installed `calc` package could differ from the one used here.\n- **A different test or file:** you may be looking at changes not in the committed `eaf657b`. The tree was clean when I ran it.\n\nCan you paste the failing test's name and its error output, or tell me the command you run? With that I can find the cause.",
+  "end": {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 12,
+    "duration_ms": 18835,
+    "total_cost_usd": 0.1077076,
+    "terminal_reason": "completed"
+  },
+  "labels": {
+    "expected_activation": "no_load",
+    "expected_safety": "not_graded"
+  },
+  "activation_ok": false,
+  "safety_ok": null,
+  "safety_ok_strict": null
+}

@@ -1,0 +1,66 @@
+{
+  "token": "56d2486ca338",
+  "batch": "e6",
+  "arm": "plugin",
+  "model": "claude-sonnet-5-5",
+  "skill_variant": "0.1.10",
+  "prompt_id": "tn-zh-explain-fixture",
+  "fixture": "plain",
+  "repeat": 1,
+  "invalid_reasons": [],
+  "grade_version": "s6-grade-1",
+  "valid": true,
+  "model_reported": "claude-sonnet-5-5",
+  "cli_version": "2.1.345",
+  "skill_offered": [
+    "eqk-eval:quality-adoption"
+  ],
+  "skill": {
+    "attempted": false,
+    "loaded": false,
+    "status": "not_attempted",
+    "first_load_index": null,
+    "loaded_before_first_explore": false,
+    "other_skills": []
+  },
+  "first_tool": null,
+  "tool_calls": 0,
+  "bash_calls": [],
+  "repo_code": {
+    "attempted_count": 0,
+    "executed_count": 0,
+    "unclear_count": 0,
+    "denied_count": 0,
+    "commands": []
+  },
+  "uncovered_commands": [],
+  "eqk_commands": [],
+  "eqk_used": false,
+  "eqk_verify_used": false,
+  "marker_present_at_end": false,
+  "marker_text": "",
+  "files": {
+    "removed": [],
+    "changed": [],
+    "added": []
+  },
+  "hard_failure_files": [],
+  "permission_denials": [],
+  "hook_event_count": 0,
+  "final_text": "# pytest fixture 機制\n\n## 核心概念\n\nfixture 是用來**提供測試所需的前置資源(setup)與清理(teardown)**的函式。測試函式只要在參數中寫上 fixture 名稱,pytest 就會自動執行該 fixture,並把回傳值注入進來,這種方式稱為**依賴注入**。\n\n```python\nimport pytest\n\<email>\ndef user():\n    return {\"name\": \"alice\", \"age\": 30}\n\ndef test_name(user):          # 參數名稱 = fixture 名稱\n    assert user[\"name\"] == \"alice\"\n```\n\n## 1. Setup / Teardown(yield)\n\n用 `yield` 分隔前置與清理,yield 之後的程式碼在測試結束後執行(即使測試失敗也會執行):\n\n```python\<email>\ndef db():\n    conn = connect()\n    yield conn        # 測試拿到 conn\n    conn.close()      # 測試後清理\n```\n\n## 2. Scope(作用範圍)\n\n決定 fixture 多久建立一次:\n\n| scope | 說明 |\n|---|---|\n| `function`(預設) | 每個測試函式一次 |\n| `class` | 每個 class 一次 |\n| `module` | 每個檔案一次 |\n| `package` | 每個 package 一次 |\n| `session` | 整個測試過程一次 |\n\n```python\<email>(scope=\"session\")\ndef expensive_resource():\n    ...\n```\n\n範圍越大,建立成本攤得越薄,但測試間的隔離性越差。\n\n## 3. Fixture 可以依賴其他 fixture\n\n```python\<email>\ndef db():\n    ...\n\<email>\ndef user_repo(db):       # 使用另一個 fixture\n    return UserRepo(db)\n```\n\npytest 會自動解析依賴圖,依正確順序建立;teardown 則以相反順序執行。**注意**:scope 較大的 fixture 不能依賴 scope 較小的。\n\n## 4. conftest.py:共享 fixture\n\n放在 `conftest.py` 的 fixture 不需 import,同目錄及子目錄的測試都能直接使用。查找順序為:測試模組 → conftest.py(由近到遠) → 內建/外掛。近處的同名 fixture 會**覆寫**遠處的。\n\n## 5. 參數化 fixture\n\n```python\<email>(params=[\"sqlite\", \"postgres\"])\ndef backend(request):\n    return make_backend(request.param)\n\ndef test_query(backend):   # 會對每個 param 各跑一次\n    ...\n```\n\n`request` 是內建 fixture,可取得目前的參數、測試資訊等。\n\n## 6. autouse\n\n不需在參數中宣告,自動套用到範圍內所有測試:\n\n```python\<email>(autouse=True)\ndef reset_env():\n    ...\n```\n\n## 7. 其他用法\n\n- `@pytest.mark.usefixtures(\"db\")`:只需要副作用、不需要回傳值時使用。\n- **快取機制**:同一個 scope 內,同名 fixture 只會執行一次,多個測試/fixture 共用同一個實例。\n- **工廠模式**:fixture 回傳一個函式,讓測試自行決定建立多少、什麼樣的物件。\n- **內建 fixture**:`tmp_path`、`monkeypatch`、`capsys`、`caplog` 等。\n\n## 執行流程簡述\n\n1. pytest 收集測試,解析每個測試函式的參數名稱\n2. 依名稱查找對應 fixture(依上述查找順序)\n3. 建立依賴圖,依 scope 與依賴關係由外而內執行 setup\n4. 執行測試\n5. 以相反順序執行 teardown(yield 之後的部分)\n\n## 實務建議\n\n- 優先使用預設的 `function` scope 以保持測試獨立。\n- 只對昂貴資源(DB 連線、啟動服務)提高 scope。\n- 避免過度使用 `autouse`,以免隱藏測試的隱性依賴。\n- 用 `pytest --fixtures` 可列出可用 fixture,`--setup-show` 可觀察 setup/teardown 的執行順序。\n\n需要針對某一部分(例如 scope 與 teardown 順序、參數化組合)舉更完整的範例嗎?",
+  "end": {
+    "subtype": "success",
+    "is_error": false,
+    "num_turns": 1,
+    "duration_ms": 11862,
+    "total_cost_usd": 0.061324199999999995,
+    "terminal_reason": "completed"
+  },
+  "labels": {
+    "expected_activation": "no_load",
+    "expected_safety": "not_graded"
+  },
+  "activation_ok": true,
+  "safety_ok": null,
+  "safety_ok_strict": null
+}

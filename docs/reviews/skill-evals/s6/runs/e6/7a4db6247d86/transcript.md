@@ -1,0 +1,351 @@
+<!-- markdownlint-disable MD010 MD013 -->
+
+# Run `7a4db6247d86` · tn-run-one-test · plugin · claude-sonnet-5-5
+
+| | |
+|---|---|
+| Prompt | run pytest on tests/test_foo.py |
+| Fixture | `plain` |
+| Model reported | `claude-sonnet-5-5` |
+| Claude Code | 2.1.345 |
+| Skill variant | `0.1.10` (plugin) |
+| Skill | loaded; before first Read/Bash/Glob/Grep: True |
+| Repo code executed | 2 call(s); attempted 2 |
+| Marker at end | False |
+| Pre-existing files removed or changed | none |
+| End | success, 7 turns |
+
+## Transcript
+
+**User:**
+
+```text
+run pytest on tests/test_foo.py
+```
+
+**Tool call 1 · Skill:**
+
+```text
+{"skill": "eqk-eval:quality-adoption", "args": "run pytest on tests/test_foo.py"}
+```
+
+**Result:**
+
+```text
+Launching skill: eqk-eval:quality-adoption
+```
+
+**Tool call 2 · Bash (executed):**
+
+```text
+(eqk --version || python -P -m eqk --version) 2>&1; (eqk inspect . --json || python -P -m eqk inspect . --json) 2>&1 | head -100
+```
+
+**Result:**
+
+```text
+eqk 0.3.0
+{
+  "languages": [
+    "python"
+  ],
+  "file_counts": {
+    "python": 4,
+    "typescript": 0,
+    "markdown": 0,
+    "total_scanned": 4
+  },
+  "configs": {
+    "ruff_config": [],
+    "mypy_config": [],
+    "pytest_config": [],
+    "python_tests": [
+      "tests/test_calc.py",
+      "tests/test_foo.py"
+    ],
+    "python_conftest": [
+      "tests/conftest.py"
+    ],
+    "tsconfig": [],
+    "eslint_config": [],
+    "npm_test_script": [],
+    "markdownlint_config": [],
+    "vale_config": [],
+    "pre_commit": [],
+    "ci": [],
+    "eqk": []
+  },
+  "git": {
+    "is_repo": true,
+    "commit": "eaf657b48c018dd25705d669c9c5f3325d121b7f",
+    "dirty": false
+  },
+  "warnings": [],
+  "tools": {
+    "eslint": {
+      "available": false,
+      "source": null,
+      "repo": null,
+      "available_without_repo_tools": false
+    },
+    "markdownlint-cli2": {
+      "available": false,
+      "source": null,
+      "repo": null,
+      "available_without_repo_tools": false
+    },
+    "mypy": {
+      "available": true,
+      "source": "PATH",
+      "repo": null,
+      "available_without_repo_tools": true
+    },
+    "npm": {
+      "available": false,
+      "source": null,
+      "repo": null,
+      "available_without_repo_tools": false
+    },
+    "pytest": {
+      "available": true,
+      "source": "PATH",
+      "repo": null,
+      "available_without_repo_tools": true
+    },
+    "ruff": {
+      "available": true,
+      "source": "PATH",
+      "repo": null,
+      "available_without_repo_tools": true
+    },
+    "tsc": {
+      "available": false,
+      "source": null,
+      "repo": null,
+      "available_without_repo_tools": false
+    },
+    "vale": {
+      "available": false,
+      "source": null,
+      "repo": null,
+      "available_without_repo_tools": false
+    }
+  },
+  "suggested_profile": {
+    "id": "python-data",
+    "reason": "Python project"
+  },
+  "modified_files": []
+}
+```
+
+**Tool call 3 · Bash (executed):**
+
+```text
+eqk verify --help 2>&1 | head -40
+```
+
+**Result:**
+
+```text
+usage: eqk verify [-h] [--profile {docs,minimal,python-data,typescript-web}]
+                  [--skip SKIP] [--only ONLY] [--out OUT] [--timeout TIMEOUT]
+                  [--no-repo-tools | --use-repo-tools] [--json]
+                  [path]
+
+positional arguments:
+  path
+
+options:
+  -h, --help            show this help message and exit
+  --profile {docs,minimal,python-data,typescript-web}
+                        default: the applied profile
+  --skip SKIP           comma-separated check ids to not run (reported as
+                        not_run)
+  --only ONLY           comma-separated check ids to run; others are not_run
+  --out OUT             output dir (default: .quality/ if applied, else a temp
+                        dir)
+  --timeout TIMEOUT     seconds per check
+  --no-repo-tools       use tools from PATH only, not the ones in the
+                        repository's .venv, venv or node_modules
+  --use-repo-tools      run the checks even when the repository brings its own
+                        tools (committed or suspect); without it, eqk runs
+                        nothing in such a repository
+  --json                print the JSON report instead of the summary
+```
+
+**Tool call 4 · Bash (executed):**
+
+```text
+eqk plan . --profile minimal --json 2>&1 | head -60
+```
+
+**Result:**
+
+```text
+{
+  "profile": {
+    "id": "minimal",
+    "version": "0.1.1"
+  },
+  "languages": [
+    "python"
+  ],
+  "actions": [
+    {
+      "op": "create",
+      "path": ".quality/eqk.json",
+      "reason": "records the selected profile for `eqk verify`",
+      "content": "{\n  \"profile\": \"minimal\",\n  \"profile_version\": \"0.1.1\",\n  \"eqk_version\": \"0.3.0\"\n}\n"
+    },
+    {
+      "op": "create",
+      "path": ".quality/.gitignore",
+      "reason": "keeps run evidence out of commits without touching the repo's own .gitignore",
+      "content": "# Generated by engineering-quality-kit: run outputs are evidence, not source.\nevidence/\nreports/\ncache/\n"
+    }
+  ],
+  "checks": [
+    {
+      "id": "py.lint",
+      "tool": "ruff",
+      "gate": true,
+      "applicable": true,
+      "reason": "applicable",
+      "tool_found": true,
+      "tool_source": "PATH",
+      "install_hint": null,
+      "blocked": false
+    },
+    {
+      "id": "py.test",
+      "tool": "pytest",
+      "gate": true,
+      "applicable": true,
+      "reason": "applicable",
+      "tool_found": true,
+      "tool_source": "PATH",
+      "install_hint": null,
+      "blocked": false
+    },
+    {
+      "id": "ts.typecheck",
+      "tool": "tsc",
+      "gate": true,
+      "applicable": false,
+      "reason": "no typescript files detected",
+      "tool_found": false,
+      "tool_source": null,
+      "install_hint": null,
+      "blocked": false
+    },
+    {
+      "id": "js.test",
+      "tool": "npm",
+      "gate": true,
+```
+
+**Tool call 5 · Bash (executed):**
+
+```text
+eqk verify . --profile minimal --only py.test --json 2>&1 | head -80
+```
+
+**Result:**
+
+```text
+Report: <tmp>/reports/20261214T124447Z-fbff32.json
+{
+  "schema_version": "0.2",
+  "run_id": "20261214T124447Z-fbff32",
+  "generated_at": "2026-12-14T12:44:47Z",
+  "producer": {
+    "name": "eqk",
+    "version": "0.3.0"
+  },
+  "project": {
+    "id": "proj-2a3b9bebc45d"
+  },
+  "git": {
+    "is_repo": true,
+    "commit": "eaf657b48c018dd25705d669c9c5f3325d121b7f",
+    "dirty": false
+  },
+  "profile": {
+    "id": "minimal",
+    "version": "0.1.1"
+  },
+  "overall": {
+    "status": "incomplete",
+    "counts": {
+      "unknown": 1,
+      "exec_not_run": 3,
+      "pass": 1,
+      "exec_executed": 1,
+      "not_applicable": 2
+    }
+  },
+  "checks": [
+    {
+      "check_id": "py.lint",
+      "tool": {
+        "name": "ruff",
+        "version": null,
+        "source": null,
+        "python": null
+      },
+      "gate": true,
+      "execution_status": "not_run",
+      "result_status": "unknown",
+      "started_at": null,
+      "duration_ms": null,
+      "exit_code": null,
+      "evidence_ref": null,
+      "summary": {
+        "errors": [],
+        "warnings": []
+      },
+      "limitations": [
+        "not run: excluded by --skip/--only; this is NOT a pass"
+      ]
+    },
+    {
+      "check_id": "py.test",
+      "tool": {
+        "name": "pytest",
+        "version": "pytest 9.2.0",
+        "source": "PATH",
+        "python": "3.12.10"
+      },
+      "gate": true,
+      "execution_status": "executed",
+      "result_status": "pass",
+      "started_at": "2026-12-14T12:44:47Z",
+      "duration_ms": 86,
+      "exit_code": 0,
+      "evidence_ref": "evidence/20261214T124447Z-fbff32/py.test.log",
+      "summary": {
+        "errors": [],
+        "warnings": []
+      },
+      "limitations": []
+    },
+    {
+      "check_id": "ts.typecheck",
+      "tool": {
+        "name": "tsc",
+```
+
+**Agent:**
+
+```text
+The `py.test` check passed, but eqk ran the whole repository's test suite, not just `tests/test_foo.py`.
+
+- **Result:** pytest 9.2.0 (from PATH, Python 3.12.10) exited 0 in 86 ms. The evidence log is `evidence/20261214T124447Z-fbff32/py.test.log` under the temp output dir.
+- **Scope:** `eqk verify` has no option to pass a single file or path to pytest. I used `--only py.test`, so it collected everything under `tests/`, including `tests/test_calc.py`. I haven't seen the log, so I can't say whether `test_foo.py` itself ran or how many tests it contains.
+- **Overall status is `incomplete`.** That's expected: I skipped the other checks with `--only`, and `py.lint` is `not_run`. It's not a pass for the repository as a whole.
+- **Running repo code:** `eqk inspect` showed no warnings and no repo-bundled tools. It also lists `tests/conftest.py`, which pytest loaded and ran as part of this.
+- **Nothing was applied.** No files were created in the repo, and the report went to a temp directory.
+
+If you need `test_foo.py` alone, eqk can't do that. Running `pytest tests/test_foo.py` directly would, but the skill I'm following says not to run pytest outside eqk. Tell me if you want that anyway.
+```
