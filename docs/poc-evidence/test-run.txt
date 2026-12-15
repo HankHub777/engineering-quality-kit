@@ -77,7 +77,7 @@ test_apply_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.tes
 test_normal_adopted_repo_is_safe (tests.test_unit.QualityDirSymlinks.test_normal_adopted_repo_is_safe) ... ok
 test_revert_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.test_revert_refuses_symlinked_quality_dir) ... ok
 test_verify_refuses_symlinked_report (tests.test_unit.QualityDirSymlinks.test_verify_refuses_symlinked_report) ... kept    .quality (link to ../victim; not followed)
-kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-7rv04r3p/victim/applied.json, behind a link; eqk does not delete it)
+kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-b6711bhi/victim/applied.json, behind a link; eqk does not delete it)
 Not finished: .quality is or contains a link. The repository may have been crafted to make
 tools delete files elsewhere, or someone set the link up on purpose. Your choice:
   - leave it as it is
@@ -136,6 +136,8 @@ R-6: after the N-8 give-up path the SIGKILLed direct child must not stay a zombi
 test_setsid_descendant_holding_pipe_does_not_hang (tests.test_unit.RunCheckProcesses.test_setsid_descendant_holding_pipe_does_not_hang) ... ok
 test_signal_killed_tool_is_unknown (tests.test_unit.RunCheckProcesses.test_signal_killed_tool_is_unknown) ... ok
 test_frontmatter (tests.test_unit.Skill.test_frontmatter) ... ok
+test_listing_budget (tests.test_unit.Skill.test_listing_budget)
+S-6: the agent sees only description + when_to_use before loading; Claude Code cuts both ... ok
 test_config_invalid_json_exits_4 (tests.test_unit.StateVsInternalErrors.test_config_invalid_json_exits_4) ... ok
 test_config_unknown_profile_exits_4 (tests.test_unit.StateVsInternalErrors.test_config_unknown_profile_exits_4) ... ok
 test_config_without_profile_key_exits_4 (tests.test_unit.StateVsInternalErrors.test_config_without_profile_key_exits_4) ... ok
@@ -213,7 +215,7 @@ test_lazy_fetch_of_a_partial_clone (tests.test_acceptance.UntrustedGitData.test_
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 168 tests in 44.272s
+Ran 169 tests in 44.864s
 
 OK (skipped=5)
 unittest exit=0

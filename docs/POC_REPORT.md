@@ -6,7 +6,7 @@ tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 
 Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 
-**Result: 167 tests, 162 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
+**Result: 169 tests, 164 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
 5 skips are the "needs Windows …" tests; they run on the Windows CI jobs.
 
 ## Acceptance criteria
