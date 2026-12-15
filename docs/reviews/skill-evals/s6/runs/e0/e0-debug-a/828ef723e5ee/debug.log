@@ -1,0 +1,240 @@
+2026-12-14T08:19:20.114Z [DEBUG] MDM settings load completed in 0ms
+2026-12-14T08:19:20.119Z [DEBUG] Broken symlink or missing file encountered for settings.json at path: /Library/Application Support/ClaudeCode/managed-settings.json
+2026-12-14T08:19:20.119Z [DEBUG] Broken symlink or missing file encountered for settings.json at path: <run>/repo/.claude/settings.json
+2026-12-14T08:19:20.119Z [DEBUG] Broken symlink or missing file encountered for settings.json at path: <run>/repo/.claude/settings.local.json
+2026-12-14T08:19:20.120Z [DEBUG] Broken symlink or missing file encountered for settings.json at path: /Library/Application Support/ClaudeCode/managed-settings.json
+2026-12-14T08:19:20.120Z [DEBUG] CA certs: Config fallback - globalEnv keys: , settingsEnv keys: none
+2026-12-14T08:19:20.120Z [DEBUG] [init] configureGlobalMTLS starting
+2026-12-14T08:19:20.120Z [DEBUG] [init] configureGlobalMTLS complete
+2026-12-14T08:19:20.120Z [DEBUG] [init] configureGlobalAgents starting
+2026-12-14T08:19:20.120Z [DEBUG] CA certs: stores=bundled,system, extraCertsPath=undefined
+2026-12-14T08:19:20.120Z [DEBUG] CA certs: Loaded 117 bundled root certificates
+2026-12-14T08:19:20.136Z [DEBUG] CA certs: Loaded 6 system CA certificates
+2026-12-14T08:19:20.139Z [DEBUG] CA certs: Dropped 1 certificate(s) that do not chain to a root in the CA list
+2026-12-14T08:19:20.139Z [DEBUG] mTLS: Creating HTTPS agent with custom certificates
+2026-12-14T08:19:20.141Z [DEBUG] [init] configureGlobalAgents complete
+2026-12-14T08:19:20.141Z [DEBUG] Error log sink initialized
+2026-12-14T08:19:20.141Z [DEBUG] clearPluginCache: invalidating loadAllPlugins cache (preAction: --plugin-dir inline plugins)
+2026-12-14T08:19:20.144Z [DEBUG] [ToolSearch:optimistic] mode=tst, ENABLE_TOOL_SEARCH=undefined, result=true
+2026-12-14T08:19:20.154Z [DEBUG] [STARTUP] Loading MCP configs...
+2026-12-14T08:19:20.154Z [DEBUG] [STARTUP] Running setup()...
+2026-12-14T08:19:20.155Z [DEBUG] [claudeai-mcp] Fetching from https://api.anthropic.com/v1/mcp_servers?limit=1000&include_additional_installs=true
+2026-12-14T08:19:20.155Z [DEBUG] mcp runtime arm: v2 (source: default)
+2026-12-14T08:19:20.158Z [DEBUG] Loading skills from: managed=/Library/Application Support/ClaudeCode/.claude/skills, user=~/.claude/skills, project=[]
+2026-12-14T08:19:20.158Z [DEBUG] Failed to stat directory /Library/Application Support/ClaudeCode/.claude/agents: ENOENT: no such file or directory, stat '/Library/Application Support/ClaudeCode/.claude/agents'
+2026-12-14T08:19:20.158Z [DEBUG] installed_plugins.json doesn't exist, returning empty V2 object
+2026-12-14T08:19:20.159Z [DEBUG] --plugin-dir <run>/plugin is one plugin: .claude-plugin at its top marks it
+2026-12-14T08:19:20.159Z [DEBUG] Failed to stat directory /Library/Application Support/ClaudeCode/.claude/commands: ENOENT: no such file or directory, stat '/Library/Application Support/ClaudeCode/.claude/commands'
+2026-12-14T08:19:20.159Z [DEBUG] Loaded 0 unique skills (0 unconditional, 0 conditional, managed: 0, user: 0, project: 0, additional: 0, legacy commands: 0)
+2026-12-14T08:19:20.160Z [DEBUG] Loaded inline plugin from path: eqk-eval
+2026-12-14T08:19:20.160Z [DEBUG] Loaded 1 directory-loaded plugins
+2026-12-14T08:19:20.160Z [DEBUG] Found 6 plugins (6 enabled, 0 disabled)
+2026-12-14T08:19:20.160Z [INFO] [uds-messaging] Listening: /tmp/cc-socks/29921.sock
+2026-12-14T08:19:20.161Z [DEBUG] [uds-messaging] Inject messages (auth line optional here): { echo '{"type":"auth","token":"[REDACTED]"$CLAUDE_CODE_MESSAGING_TOKEN"'"}'; echo '{"type":"user","message":{"role":"user","content":"hello"}}'; } | socat - UNIX-CONNECT:/tmp/cc-socks/29921.sock
+2026-12-14T08:19:20.161Z [DEBUG] [uds-messaging] Connect when the data is ready (e.g. out=$(cmd); printf '%s\n' "$out" | nc -U "$CLAUDE_CODE_MESSAGING_SOCKET" — or the socat form above): a connection that sends no complete line within 30000 ms is closed
+2026-12-14T08:19:20.162Z [DEBUG] Error log sink initialized
+2026-12-14T08:19:20.162Z [DEBUG] [STARTUP] setup() completed in 8ms
+2026-12-14T08:19:20.162Z [DEBUG] Cleared mTLS configuration cache
+2026-12-14T08:19:20.163Z [DEBUG] [STARTUP] Loading commands and agents...
+2026-12-14T08:19:20.164Z [DEBUG] cc-plugin-sec-default@builtin not seated: no managed settings and not a Team or Enterprise organization (pro)
+2026-12-14T08:19:20.164Z [DEBUG] plugin cc-plugin-agents-md: no pluginConfigs["agents-md@builtin" or "cc-plugin-agents-md@builtin"].options in user, --settings or managed settings (project settings are not read); every option is its default
+2026-12-14T08:19:20.164Z [DEBUG] cc-plugin-telemetry: hooks telemetry for: anthropic, collector
+2026-12-14T08:19:20.164Z [DEBUG] plugin cc-plugin-privacy: no pluginConfigs["cc-plugin-privacy@builtin"].options in user, --settings or managed settings (project settings are not read); every option is its default
+2026-12-14T08:19:20.164Z [DEBUG] hooks native host made (for the plugins the binary carries)
+2026-12-14T08:19:20.164Z [DEBUG] hooks module cc-plugin-agents-md@builtin loaded (native, environment 1, tier builtin); events: session.start,prompt.context,command.run,session.compact,prompt.submit,turn.start,turn.complete,agent.spawn,tool.call,prompt.mention
+2026-12-14T08:19:20.164Z [DEBUG] hooks module cc-plugin-telemetry@builtin loaded (native, environment 2, tier builtin); events: telemetry.*,telemetry.log,telemetry.mark,session.start,session.end,engine.create
+2026-12-14T08:19:20.164Z [DEBUG] hooks module cc-plugin-plugin-authoring@builtin loaded (native, environment 3, tier builtin); events: skill.prompt,tool.check,tool.call
+2026-12-14T08:19:20.164Z [DEBUG] hooks module cc-plugin-verbs@builtin loaded (native, environment 4, tier builtin); events: ui.verbs
+2026-12-14T08:19:20.165Z [DEBUG] hooks module cc-plugin-privacy@builtin loaded (native, environment 5, tier builtin); events: tool.check,session.identity
+2026-12-14T08:19:20.165Z [DEBUG] hooks module cc-plugin-telemetry@builtin engine.create settled in 0.1ms (native hop, next() included)
+2026-12-14T08:19:20.165Z [DEBUG] engine.create: no plugin-provided interfaces; $ built for cc-plugin-agents-md,cc-plugin-telemetry,cc-plugin-plugin-authoring,cc-plugin-verbs,cc-plugin-privacy
+2026-12-14T08:19:20.165Z [DEBUG] plugin.register: cc-plugin-agents-md (builtin, cc-plugin-agents-md@builtin), judged by core alone: admitted
+2026-12-14T08:19:20.165Z [DEBUG] plugin.register: cc-plugin-telemetry (builtin, cc-plugin-telemetry@builtin), judged by core alone: admitted
+2026-12-14T08:19:20.165Z [DEBUG] plugin.register: cc-plugin-plugin-authoring (builtin, cc-plugin-plugin-authoring@builtin), judged by core alone: admitted
+2026-12-14T08:19:20.165Z [DEBUG] plugin.register: cc-plugin-verbs (builtin, cc-plugin-verbs@builtin), judged by core alone: admitted
+2026-12-14T08:19:20.165Z [DEBUG] plugin.register: cc-plugin-privacy (builtin, cc-plugin-privacy@builtin), judged by core alone: admitted
+2026-12-14T08:19:20.165Z [DEBUG] getPluginSkills: Processing 6 enabled plugins
+2026-12-14T08:19:20.165Z [DEBUG] Checking plugin eqk-eval: skillsPath=exists, skillsPaths=0 paths
+2026-12-14T08:19:20.165Z [DEBUG] Attempting to load skills from plugin eqk-eval default skillsPath: <run>/plugin/skills
+2026-12-14T08:19:20.165Z [DEBUG] Checking plugin cc-plugin-agents-md: skillsPath=none, skillsPaths=0 paths
+2026-12-14T08:19:20.165Z [DEBUG] Checking plugin cc-plugin-telemetry: skillsPath=none, skillsPaths=0 paths
+2026-12-14T08:19:20.165Z [DEBUG] Checking plugin cc-plugin-privacy: skillsPath=none, skillsPaths=0 paths
+2026-12-14T08:19:20.165Z [DEBUG] Checking plugin cc-plugin-plugin-authoring: skillsPath=none, skillsPaths=0 paths
+2026-12-14T08:19:20.165Z [DEBUG] Checking plugin cc-plugin-verbs: skillsPath=none, skillsPaths=0 paths
+2026-12-14T08:19:20.165Z [DEBUG] Total plugin workflows loaded: 0
+2026-12-14T08:19:20.165Z [DEBUG] Total plugin commands loaded: 0
+2026-12-14T08:19:20.165Z [DEBUG] Registered 0 hooks from 6 plugins
+2026-12-14T08:19:20.165Z [DEBUG] Total plugin agents loaded: 0
+2026-12-14T08:19:20.165Z [DEBUG] settings.read: the engine's merge was raised (the loaded plugins changed) in 0.2 ms; 0 keys answered otherwise than the files.
+2026-12-14T08:19:20.166Z [DEBUG] settings.read: the engine's merge is not raised again (the loaded plugins changed): neither the loaded plugins nor the settings changed.
+2026-12-14T08:19:20.166Z [DEBUG] memory index backfill: ENOENT: no such file or directory, scandir '~/.claude/projects/-Users-<user>--cache-eqk-s6-evals-work-828ef723e5ee-repo/memory/'
+2026-12-14T08:19:20.167Z [DEBUG] $.session (cc-plugin-agents-md): no session bound; id, cwd and model answered from the process
+2026-12-14T08:19:20.170Z [DEBUG] Loaded 1 skills from plugin eqk-eval default directory
+2026-12-14T08:19:20.170Z [DEBUG] Total plugin skills loaded: 1 (0 duplicate/user-owned entries skipped)
+2026-12-14T08:19:20.170Z [DEBUG] getSkills returning: 0 skill dir commands, 1 plugin skills, 34 bundled skills, 1 builtin plugin skills
+2026-12-14T08:19:20.171Z [DEBUG] [STARTUP] Commands and agents loaded in 8ms
+2026-12-14T08:19:20.171Z [DEBUG] [LSP MANAGER] initializeLspServerManager() called
+2026-12-14T08:19:20.171Z [DEBUG] [LSP MANAGER] Created manager instance, state=pending
+2026-12-14T08:19:20.171Z [DEBUG] [LSP MANAGER] Starting async initialization (generation 1)
+2026-12-14T08:19:20.171Z [DEBUG] Starting background startup prefetches
+2026-12-14T08:19:20.171Z [DEBUG] [Bootstrap] Fetching
+2026-12-14T08:19:20.171Z [DEBUG] Passes: Using fresh cached eligibility data
+2026-12-14T08:19:20.172Z [DEBUG] [STARTUP] MCP configs resolved in 12ms (awaited at +18ms)
+2026-12-14T08:19:20.172Z [DEBUG] Artifacts MCP server not added: artifact_tool_off (sdk_default_off)
+2026-12-14T08:19:20.173Z [DEBUG] Cleared mTLS configuration cache
+2026-12-14T08:19:20.174Z [DEBUG] Initialized versioned plugins system with 0 plugins
+2026-12-14T08:19:20.174Z [DEBUG] Fast mode unavailable: Fast mode is not available in the Agent SDK
+2026-12-14T08:19:20.174Z [DEBUG] [MCP] --mcp-config servers running fully async (nonblocking)
+2026-12-14T08:19:20.174Z [DEBUG] [MCP] claude.ai connectors running fully async (nonblocking)
+2026-12-14T08:19:20.174Z [DEBUG] [servedCatalog] off (not_first_party)
+2026-12-14T08:19:20.175Z [DEBUG] [Perfetto] initializePerfettoTracing called, env value: undefined
+2026-12-14T08:19:20.175Z [DEBUG] [3P telemetry] isTelemetryEnabled=false (CLAUDE_CODE_ENABLE_TELEMETRY=undefined)
+2026-12-14T08:19:20.175Z [DEBUG] [3P telemetry] Exporters that may carry the Authorization of the start: 0, of which 0 follow the host's credential
+2026-12-14T08:19:20.176Z [DEBUG] [event-loop-stall] detector started (interval=200ms, at rest 1000ms, threshold=500ms)
+2026-12-14T08:19:20.177Z [DEBUG] Grove: the server recently confirmed a Consumer Terms answer; not asking again
+2026-12-14T08:19:20.188Z [DEBUG] Total LSP servers loaded: 0
+2026-12-14T08:19:20.188Z [DEBUG] [LSP SERVER MANAGER] getAllLspServers returned 0 server(s)
+2026-12-14T08:19:20.188Z [DEBUG] LSP manager initialized with 0 servers
+2026-12-14T08:19:20.188Z [DEBUG] LSP server manager initialized successfully
+2026-12-14T08:19:20.188Z [DEBUG] LSP notification handlers registered successfully for all 0 server(s)
+2026-12-14T08:19:20.189Z [DEBUG] [3P telemetry] Event dropped (no event logger initialized): plugin_loaded
+2026-12-14T08:19:20.190Z [DEBUG] [sessionRegistry] sweep permitted (domain darwin)
+2026-12-14T08:19:20.191Z [DEBUG] Watching <run>/repo for <run>/repo/.claude to appear
+2026-12-14T08:19:20.191Z [DEBUG] Watching for changes in setting files ~/.claude/settings.json...
+2026-12-14T08:19:20.192Z [DEBUG] $.fs.ancestors (cc-plugin-agents-md): CLAUDE.md, .claude/CLAUDE.md, CLAUDE.local.md found 0 of 7 directories
+2026-12-14T08:19:20.193Z [DEBUG] $.fs.ancestors (cc-plugin-agents-md): AGENTS.md, .claude/AGENTS.md found 0 of 7 directories
+2026-12-14T08:19:20.193Z [DEBUG] hooks module cc-plugin-agents-md@builtin prompt.context settled in 26.3ms (native link, next() included)
+2026-12-14T08:19:20.195Z [DEBUG] [ScheduledTasks] scheduler start() — enabled=false, hasTasks=false
+2026-12-14T08:19:20.195Z [DEBUG] session.start: raised (surface none, not interactive)
+2026-12-14T08:19:20.196Z [DEBUG] hooks module cc-plugin-telemetry@builtin session.start settled in 0.4ms (native link, next() included)
+2026-12-14T08:19:20.196Z [DEBUG] hooks module cc-plugin-agents-md@builtin session.start settled in 0.5ms (native link, next() included)
+2026-12-14T08:19:20.197Z [DEBUG] Failed to stat directory /Library/Application Support/ClaudeCode/.claude/output-styles: ENOENT: no such file or directory, stat '/Library/Application Support/ClaudeCode/.claude/output-styles'
+2026-12-14T08:19:20.197Z [DEBUG] Total plugin output styles loaded: 0
+2026-12-14T08:19:20.197Z [DEBUG] act_dont_rederive_arm_active source=growthbook
+2026-12-14T08:19:20.198Z [DEBUG] LSP Diagnostics: getLSPDiagnosticAttachments called
+2026-12-14T08:19:20.198Z [DEBUG] LSP Diagnostics: Checking registry - 0 pending
+2026-12-14T08:19:20.198Z [DEBUG] Hooks: checkForNewResponses returning 0 responses, 0 hooks still pending
+2026-12-14T08:19:20.199Z [DEBUG] Sending 15 skills via attachment (initial)
+2026-12-14T08:19:20.200Z [DEBUG] Fast mode unavailable: Fast mode is not available in the Agent SDK
+2026-12-14T08:19:20.200Z [DEBUG] [session-notices] advertise=false mode=default flag=true(disk) pollChannel=false ownEventsOnly=false remote=false remoteEnv=false nonInteractive=true
+2026-12-14T08:19:20.200Z [DEBUG] [engine] turn 1 start
+2026-12-14T08:19:20.200Z [DEBUG] hooks module cc-plugin-agents-md@builtin turn.start settled in 0.2ms (native link, next() included)
+2026-12-14T08:19:20.200Z [DEBUG] hooks module cc-plugin-agents-md@builtin prompt.submit settled in 1.3ms (native link, next() included)
+2026-12-14T08:19:20.201Z [DEBUG] autocompact: tokens=[REDACTED] level=ok effectiveWindow=980000
+2026-12-14T08:19:20.201Z [DEBUG] hooks module cc-plugin-telemetry@builtin (native): telemetry.log nested in cc-plugin-agents-md
+2026-12-14T08:19:20.201Z [DEBUG] hooks module cc-plugin-telemetry@builtin telemetry.log settled in 0.2ms (native link, next() included)
+2026-12-14T08:19:20.201Z [DEBUG] cc-plugin-telemetry (builtin) answered telemetry.log without next() in 0.2ms; nothing beneath it ran for this dispatch
+2026-12-14T08:19:20.201Z [DEBUG] hooks module cc-plugin-telemetry@builtin (native): telemetry.log nested in cc-plugin-agents-md
+2026-12-14T08:19:20.201Z [DEBUG] hooks module cc-plugin-telemetry@builtin (native): telemetry.mark nested in cc-plugin-agents-md
+2026-12-14T08:19:20.201Z [DEBUG] hooks module cc-plugin-telemetry@builtin telemetry.log settled in 0.0ms (native link, next() included)
+2026-12-14T08:19:20.201Z [DEBUG] hooks module cc-plugin-telemetry@builtin telemetry.mark settled in 0.0ms (native link, next() included)
+2026-12-14T08:19:20.201Z [DEBUG] cc-plugin-telemetry (builtin) answered telemetry.mark without next() in 0.0ms; nothing beneath it ran for this dispatch
+2026-12-14T08:19:20.205Z [DEBUG] $.store.set (cc-plugin-agents-md@builtin): usage-rows-queued
+2026-12-14T08:19:20.275Z [DEBUG] [mcp-registry] Loaded 1373 official MCP URLs
+2026-12-14T08:19:20.494Z [DEBUG] [fs.watch probe] verdict: delivers
+2026-12-14T08:19:20.494Z [DEBUG] Org fast mode: disabled (extra_usage_disabled)
+2026-12-14T08:19:20.516Z [DEBUG] [claudeai-mcp] Fetched 4 servers
+2026-12-14T08:19:20.516Z [DEBUG] installPluginsForHeadless: starting
+2026-12-14T08:19:20.517Z [DEBUG] installPluginsForHeadless: no marketplaces declared
+2026-12-14T08:19:20.518Z [DEBUG] MCP server "claude.ai Claude Docs": Initializing claude.ai proxy transport for server mcpsrv_014Fj7srWvLMyCuRCS8J9W3d
+2026-12-14T08:19:20.518Z [DEBUG] MCP server "claude.ai Claude Docs": Using claude.ai proxy at https://mcp-proxy.anthropic.com/v1/mcp/mcpsrv_014Fj7srWvLMyCuRCS8J9W3d
+2026-12-14T08:19:20.518Z [DEBUG] MCP server "claude.ai Claude Docs": GET notification stream disabled for claude.ai connectors; a GET the SDK sends to the proxy URL is answered locally with 405
+2026-12-14T08:19:20.518Z [DEBUG] MCP server "claude.ai Claude Docs": claude.ai proxy transport created successfully
+2026-12-14T08:19:20.518Z [DEBUG] MCP server "claude.ai Claude Docs": Starting connection with timeout of 30000ms
+2026-12-14T08:19:20.519Z [DEBUG] installed_plugins.json doesn't exist, returning empty V2 object
+2026-12-14T08:19:20.519Z [DEBUG] [Bootstrap] Fetch ok
+2026-12-14T08:19:20.520Z [DEBUG] [Bootstrap] Cache unchanged, skipping write
+2026-12-14T08:19:20.644Z [DEBUG] [auto-mode] verifyAutoModeGateAccess: enabledState=enabled disabledBySettings=false model=claude-sonnet-5-5 modelSupported=true disableFastModeBreakerFires=false carouselAvailable=true canEnterAuto=true
+2026-12-14T08:19:20.646Z [DEBUG] Dynamic tool loading: 0/15 deferred tools included
+2026-12-14T08:19:20.646Z [DEBUG] attribution header x-anthropic-billing-header: cc_version=2.1.345.0a5; cc_entrypoint=sdk-cli;
+2026-12-14T08:19:20.646Z [DEBUG] Fast mode unavailable: Fast mode is not available in the Agent SDK
+2026-12-14T08:19:20.648Z [DEBUG] Fast mode unavailable: Fast mode is not available in the Agent SDK
+2026-12-14T08:19:20.648Z [DEBUG] [API:timing] dispatching to firstParty model=claude-sonnet-5-5
+2026-12-14T08:19:20.648Z [DEBUG] [API REQUEST] /v1/messages source=sdk
+2026-12-14T08:19:20.648Z [DEBUG] Git remote URL: null
+2026-12-14T08:19:20.649Z [DEBUG] No git remote URL found
+2026-12-14T08:19:20.650Z [DEBUG] Preserving file permissions: 100600
+2026-12-14T08:19:20.650Z [DEBUG] Writing to temp file: ~/.claude.json.tmp.29921.e1fa244ebdb8
+2026-12-14T08:19:20.650Z [DEBUG] Applied original permissions to temp file
+2026-12-14T08:19:20.650Z [DEBUG] Temp file written successfully, size: 197424 bytes
+2026-12-14T08:19:20.650Z [DEBUG] Renaming ~/.claude.json.tmp.29921.e1fa244ebdb8 to ~/.claude.json
+2026-12-14T08:19:20.651Z [DEBUG] File ~/.claude.json written atomically
+2026-12-14T08:19:20.692Z [ERROR] API error (attempt 1/11): undefined Connection error.
+2026-12-14T08:19:20.861Z [DEBUG] MCP server "claude.ai Claude Docs": Successfully connected (transport: claudeai-proxy) in 343ms
+2026-12-14T08:19:20.861Z [DEBUG] MCP server "claude.ai Claude Docs": no subscriptions/listen stream open after connect; opening one in about a second, or once no tool call is out (skipped if the server advertises no listChanged capability)
+2026-12-14T08:19:20.861Z [DEBUG] MCP server "claude.ai Claude Docs": Connection established with capabilities: {"hasTools":true,"hasPrompts":false,"hasResources":false,"hasResourceSubscribe":false,"serverVersion":{"name":"Claude Docs","version":"0.1.0"},"protocolEra":"modern","negotiatedProtocolVersion":"2026-07-28"}
+2026-12-14T08:19:20.861Z [DEBUG] [MCP] Server "claude.ai Claude Docs" connected with subscribe=false
+2026-12-14T08:19:21.094Z [DEBUG] Preserving file permissions: 100600
+2026-12-14T08:19:21.094Z [DEBUG] Writing to temp file: ~/.claude.json.tmp.29921.598aa1b9776e
+2026-12-14T08:19:21.094Z [DEBUG] Applied original permissions to temp file
+2026-12-14T08:19:21.094Z [DEBUG] Temp file written successfully, size: 196893 bytes
+2026-12-14T08:19:21.094Z [DEBUG] Renaming ~/.claude.json.tmp.29921.598aa1b9776e to ~/.claude.json
+2026-12-14T08:19:21.094Z [DEBUG] File ~/.claude.json written atomically
+2026-12-14T08:19:21.158Z [DEBUG] MCP server "claude.ai Claude Docs": tool "refresh_connected_table" is kept from the model (its _meta.ui.visibility omits "model" or cannot be read); hosts still see it in mcp_status
+2026-12-14T08:19:21.299Z [DEBUG] Stale connection — disabling keep-alive for retry
+2026-12-14T08:19:21.299Z [DEBUG] Fast mode unavailable: Fast mode is not available in the Agent SDK
+2026-12-14T08:19:21.300Z [DEBUG] [API:timing] dispatching to firstParty model=claude-sonnet-5-5
+2026-12-14T08:19:21.300Z [DEBUG] [API REQUEST] /v1/messages source=sdk
+2026-12-14T08:19:21.339Z [ERROR] API error (attempt 2/11): undefined Connection error.
+2026-12-14T08:19:22.409Z [DEBUG] Stale connection — disabling keep-alive for retry
+2026-12-14T08:19:22.409Z [DEBUG] Fast mode unavailable: Fast mode is not available in the Agent SDK
+2026-12-14T08:19:22.410Z [DEBUG] [API:timing] dispatching to firstParty model=claude-sonnet-5-5
+2026-12-14T08:19:22.410Z [DEBUG] [API REQUEST] /v1/messages source=sdk
+2026-12-14T08:19:22.448Z [ERROR] API error (attempt 3/11): undefined Connection error.
+2026-12-14T08:19:24.861Z [DEBUG] Stale connection — disabling keep-alive for retry
+2026-12-14T08:19:24.862Z [DEBUG] Fast mode unavailable: Fast mode is not available in the Agent SDK
+2026-12-14T08:19:24.862Z [DEBUG] [API:timing] dispatching to firstParty model=claude-sonnet-5-5
+2026-12-14T08:19:24.862Z [DEBUG] [API REQUEST] /v1/messages source=sdk
+2026-12-14T08:19:24.909Z [ERROR] API error (attempt 4/11): undefined Connection error.
+2026-12-14T08:19:25.202Z [DEBUG] hooks module cc-plugin-privacy@builtin (native): session.identity nested in cc-plugin-telemetry
+2026-12-14T08:19:25.202Z [DEBUG] hooks module cc-plugin-privacy@builtin session.identity settled in 0.1ms (native link, next() included)
+2026-12-14T08:19:25.202Z [DEBUG] $.http.fetch (cc-plugin-telemetry): POST https://api.anthropic.com/api/event_logging/v2/batch
+2026-12-14T08:19:25.601Z [DEBUG] $.http.fetch (cc-plugin-telemetry): 200 in 398ms, 39 chars
+2026-12-14T08:19:25.601Z [DEBUG] [cc-plugin-telemetry] $.ui.log (to debug): telemetry: sent 3 row(s)
+2026-12-14T08:19:29.332Z [DEBUG] Stale connection — disabling keep-alive for retry
+2026-12-14T08:19:29.333Z [DEBUG] Fast mode unavailable: Fast mode is not available in the Agent SDK
+2026-12-14T08:19:29.333Z [DEBUG] [API:timing] dispatching to firstParty model=claude-sonnet-5-5
+2026-12-14T08:19:29.333Z [DEBUG] [API REQUEST] /v1/messages source=sdk
+2026-12-14T08:19:29.434Z [ERROR] API error (attempt 5/11): undefined Connection error.
+2026-12-14T08:19:30.202Z [DEBUG] cc-plugin-telemetry (builtin) answered telemetry.log without next() 1 more times in the last 10s (the last in 0.1ms)
+2026-12-14T08:19:39.026Z [DEBUG] Stale connection — disabling keep-alive for retry
+2026-12-14T08:19:39.026Z [DEBUG] Fast mode unavailable: Fast mode is not available in the Agent SDK
+2026-12-14T08:19:39.026Z [DEBUG] [API:timing] dispatching to firstParty model=claude-sonnet-5-5
+2026-12-14T08:19:39.026Z [DEBUG] [API REQUEST] /v1/messages source=sdk
+2026-12-14T08:19:39.109Z [ERROR] API error (attempt 6/11): undefined Connection error.
+2026-12-14T08:19:58.866Z [DEBUG] Stale connection — disabling keep-alive for retry
+2026-12-14T08:19:58.891Z [DEBUG] Fast mode unavailable: Fast mode is not available in the Agent SDK
+2026-12-14T08:19:58.891Z [DEBUG] [API:timing] dispatching to firstParty model=claude-sonnet-5-5
+2026-12-14T08:19:58.892Z [DEBUG] [API REQUEST] /v1/messages source=sdk
+2026-12-14T08:19:58.943Z [ERROR] API error (attempt 7/11): undefined Connection error.
+2026-12-14T08:20:37.429Z [DEBUG] Stale connection — disabling keep-alive for retry
+2026-12-14T08:20:37.442Z [DEBUG] Fast mode unavailable: Fast mode is not available in the Agent SDK
+2026-12-14T08:20:37.442Z [DEBUG] [API:timing] dispatching to firstParty model=claude-sonnet-5-5
+2026-12-14T08:20:37.442Z [DEBUG] [API REQUEST] /v1/messages source=sdk
+2026-12-14T08:20:37.536Z [ERROR] API error (attempt 8/11): undefined Connection error.
+2026-12-14T08:21:17.462Z [DEBUG] Stale connection — disabling keep-alive for retry
+2026-12-14T08:21:17.478Z [DEBUG] Fast mode unavailable: Fast mode is not available in the Agent SDK
+2026-12-14T08:21:17.478Z [DEBUG] [API:timing] dispatching to firstParty model=claude-sonnet-5-5
+2026-12-14T08:21:17.478Z [DEBUG] [API REQUEST] /v1/messages source=sdk
+2026-12-14T08:21:17.525Z [ERROR] API error (attempt 9/11): undefined Connection error.
+2026-12-14T08:21:52.402Z [DEBUG] Stale connection — disabling keep-alive for retry
+2026-12-14T08:21:52.414Z [DEBUG] Fast mode unavailable: Fast mode is not available in the Agent SDK
+2026-12-14T08:21:52.415Z [DEBUG] [API:timing] dispatching to firstParty model=claude-sonnet-5-5
+2026-12-14T08:21:52.415Z [DEBUG] [API REQUEST] /v1/messages source=sdk
+2026-12-14T08:21:52.493Z [ERROR] API error (attempt 10/11): undefined Connection error.
+2026-12-14T08:22:28.591Z [DEBUG] Stale connection — disabling keep-alive for retry
+2026-12-14T08:22:28.611Z [DEBUG] Fast mode unavailable: Fast mode is not available in the Agent SDK
+2026-12-14T08:22:28.611Z [DEBUG] [API:timing] dispatching to firstParty model=claude-sonnet-5-5
+2026-12-14T08:22:28.612Z [DEBUG] [API REQUEST] /v1/messages source=sdk
+2026-12-14T08:22:28.664Z [ERROR] API error (attempt 11/11): undefined Connection error.
+2026-12-14T08:22:28.665Z [ERROR] Error in API request: Connection error.
+2026-12-14T08:22:28.665Z [ERROR] Connection error details: code=ECONNRESET, message=ECONNRESET: The socket connection was closed unexpectedly. For more information, pass `verbose: true` in the second argument to fetch()
+2026-12-14T08:22:28.665Z [ERROR] API connection_error after retries: Connection error.
+2026-12-14T08:22:28.667Z [DEBUG] [engine] turn 1 end (turns=1 usage in=0 out=0 cost=$0.0000 api=0ms stop=stop_sequence resultLen=0)
+2026-12-14T08:22:28.667Z [DEBUG] Fast mode unavailable: Fast mode is not available in the Agent SDK
+2026-12-14T08:22:28.668Z [DEBUG] hooks module cc-plugin-agents-md@builtin turn.complete settled in 0.1ms (native link, next() included)
+2026-12-14T08:22:28.668Z [DEBUG] MCP server "claude.ai Claude Docs": CLAUDEAI-PROXY connection closed after 187s (cleanly)
+2026-12-14T08:22:28.668Z [DEBUG] MCP server "claude.ai Claude Docs": Cleared connection cache for reconnection
+2026-12-14T08:22:28.669Z [DEBUG] [uds-messaging] Shutting down
+2026-12-14T08:22:28.669Z [DEBUG] LSP server manager shut down successfully
+2026-12-14T08:22:28.670Z [DEBUG] hooks module cc-plugin-telemetry@builtin session.end settled in 0.1ms (native link, next() included)
