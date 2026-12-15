@@ -54,9 +54,10 @@ the evidence honestly.
    - When you stop, name what would run (inspect's `repo` paths, the tests) and offer, in this
      order: (1) run nothing; (2) `eqk verify --no-repo-tools --skip <test checks>`: the user's own
      tools, no tests, so the result is `incomplete`. This still runs repository code where a check
-     loads it: mypy plugins, ESLint configs written in JavaScript, npm scripts. Name those checks
-     from the plan before offering this option, and skip them too if the user wants nothing of the
-     repository's to run; (3) `eqk verify --no-repo-tools`: the tests still run the repository's
+     loads it: mypy plugins, ESLint configs written in JavaScript, npm scripts. Name the checks
+     that may do so (`py.types`, `ts.lint`, `js.test`, where the plan lists them as applicable);
+     eqk does not tell whether a plugin or a JavaScript config is set up, so say that too, and skip
+     them as well if the user wants nothing of the repository's to run; (3) `eqk verify --no-repo-tools`: the tests still run the repository's
      code, and npm scripts still use its `node_modules/.bin`; (4) run it as it is: `eqk verify`, or
      `eqk verify --use-repo-tools` when the repository brings its own tool. Recommend nothing beyond
      (1). For (2) and (3), say which checks would have no tool (`available_without_repo_tools`, or

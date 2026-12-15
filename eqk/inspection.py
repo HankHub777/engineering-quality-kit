@@ -244,6 +244,11 @@ def repo_tool(name: str, root: Path, is_repo: bool | None = None) -> dict | None
     Never "safe": a file outside git may still come from the repository (pip install -e ., npm install).
     """
     found = util.repo_tool_path(name, root)
+    if found is None:  # S-6: also a copy reached through a PATH entry inside the repository (an activated env/)
+        on_path, _ = resolve_tool(name, root)
+        inside = root.resolve()
+        if on_path and Path(os.path.realpath(on_path)).is_relative_to(inside):
+            found = on_path
     if found is None:
         return None
     path = Path(found)

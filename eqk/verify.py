@@ -226,9 +226,10 @@ def run_check(
         return r
     env = _tool_env(out_dir, root, repo_tools)
     r["tool"].update(version=_tool_version(exe, root, env), source=source, python=_tool_python(exe, root, env))
-    if source != "PATH":  # T-3: the repository's own copy ran; say what inspect knows about it
-        mine = repo_tool(check["tool"], root, info.get("git", {}).get("is_repo"))
-        if mine and mine["origin"] != "unknown":
+    # T-3: the repository's own copy ran (from .venv/venv/node_modules, or a PATH entry inside it)
+    mine = repo_tool(check["tool"], root, info.get("git", {}).get("is_repo"))
+    if mine and os.path.realpath(exe) == os.path.realpath(root / mine["path"]):
+        if mine["origin"] != "unknown":
             r["limitations"].append(
                 f"ran the repository's own {check['tool']} ({mine['path']}, {mine['origin']}: {mine['reason']})"
             )

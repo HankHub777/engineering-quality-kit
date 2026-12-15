@@ -1174,6 +1174,23 @@ class RepoBringsTools(TempRepo):
         self.assertFalse(any(c["blocked"] for c in chosen["checks"]))
         self.assertEqual(self.ran(), [])
 
+    def test_committed_tool_on_a_path_entry_inside(self) -> None:
+        """An activated environment with another name (env/bin) is the repository's own copy too."""
+        git = ["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t"]
+        subprocess.run([*git, "rm", "-rq", ".venv"], cwd=self.root, check=True, capture_output=True)
+        env_bin = self.root / "env" / ("Scripts" if sys.platform == "win32" else "bin")
+        marker_tool(env_bin, "pytest", self.marker)
+        subprocess.run([*git, "add", "-A"], cwd=self.root, check=True, capture_output=True)
+        subprocess.run([*git, "commit", "-qm", "env"], cwd=self.root, check=True, capture_output=True)
+        self.env["PATH"] = os.pathsep.join([str(env_bin), self.env["PATH"]])
+        with mock.patch.dict(os.environ, self.env):
+            t = inspection.inspect_repo(self.root)["tools"]["pytest"]
+        self.assertEqual(t["repo"]["origin"], "committed")
+        code, report = self.verify()
+        self.assertEqual(code, 2)
+        self.assertEqual(self.ran(), [])
+        self.assertIn("pytest (env/", " ".join(report["limitations"]))
+
     def test_unknown_origin_is_not_blocked(self) -> None:
         """The user's own environment (not committed, a real program) keeps today's behaviour."""
         subprocess.run(["git", "rm", "-rq", "--cached", ".venv"], cwd=self.root, check=True)
