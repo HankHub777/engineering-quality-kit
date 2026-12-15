@@ -2,7 +2,7 @@
 name: quality-adoption
 description: Add, check, or remove lint/type/test quality gates in a Python, TypeScript or docs repository using engineering-quality-kit (eqk), with evidence-backed results. Use when asked to "set up quality checks", "add linting/tests to this repo", "is this repo passing its checks", or to adopt quality tooling in an existing project without breaking its setup. Not for writing the tests themselves or fixing the lint findings.
 metadata:
-  version: 0.1.9
+  version: 0.1.10
   requires: eqk >= 0.3.0, Python 3.11+
 ---
 
@@ -51,7 +51,8 @@ the evidence honestly.
      brings its own tool (origin `committed` or `suspect`), or eqk refused because of crafted state
      (rule 6). An `unknown` origin alone is no reason to stop: run, and name the repository's own
      tools that ran (`tool.source` in the report).
-   - When you stop, name what would run (inspect's `repo` paths, the tests) and offer, in this
+   - When you stop, name what would run (inspect's `repo` paths, the tests and the `conftest.py`
+     files in `python_conftest`) and offer, in this
      order: (1) run nothing; (2) `eqk verify --no-repo-tools --skip <test checks>`: the user's own
      tools, no tests, so the result is `incomplete`. This still runs repository code where a check
      loads it: mypy plugins, ESLint configs written in JavaScript, npm scripts. Name the checks

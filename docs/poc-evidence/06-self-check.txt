@@ -1,5 +1,5 @@
 # Quality result: PASS
-profile python-data 0.1.1 · commit 91ecd6ee8d (dirty) · run 20261215T011957Z-ed79a8
+profile python-data 0.1.1 · commit 4e714b2962 · run 20261215T012156Z-c4e6af
 
 - PASS py.lint (gate)
 - PASS py.test (gate)
@@ -11,7 +11,6 @@ profile python-data 0.1.1 · commit 91ecd6ee8d (dirty) · run 20261215T011957Z-e
 - PASS py.types (info)
 
 Limitations:
-- working tree is dirty: git.commit does not fully identify the verified content
 - results cover only the checks listed; they are not a statement about overall software correctness
 
 exit=0
