@@ -1089,6 +1089,14 @@ class ConftestFiles(TempRepo):
         (self.root / "a.py").write_text("x = 1\n")
         self.assertEqual(inspection.inspect_repo(self.root)["configs"]["python_conftest"], [])
 
+    def test_more_than_listed_is_said(self) -> None:
+        for i in range(inspection.CONFTEST_LIMIT + 3):
+            (self.root / f"t{i:02}").mkdir()
+            (self.root / f"t{i:02}" / "conftest.py").write_text("x = 1\n")
+        info = inspection.inspect_repo(self.root)
+        self.assertEqual(len(info["configs"]["python_conftest"]), inspection.CONFTEST_LIMIT)
+        self.assertIn("23 conftest.py files found; only the first 20 are listed", " ".join(info["warnings"]))
+
 
 def marker_tool(folder: Path, name: str, marker: Path) -> Path:
     """A tool in `folder` that appends its name to marker and exits 0 (.cmd on Windows)."""
