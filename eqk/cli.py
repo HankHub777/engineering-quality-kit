@@ -62,6 +62,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--only", help="comma-separated check ids to run; others are not_run")
     p.add_argument("--out", help="output dir (default: .quality/ if applied, else a temp dir)")
     p.add_argument("--timeout", type=int, default=900, help="seconds per check")
+    p.add_argument(
+        "--no-repo-tools",
+        action="store_true",
+        help="use tools from PATH only, not the ones in the repository's .venv, venv or node_modules",
+    )
     p.add_argument("--json", action="store_true", help="print the JSON report instead of the summary")
 
     p = sub.add_parser("revert", help="remove exactly the files apply created")
@@ -114,7 +119,13 @@ def main(argv: list[str] | None = None) -> int:
         if a.cmd == "verify":
             with tools_end_with_eqk():
                 report, path = verify.verify(
-                    root, a.profile, _csv(a.skip), _csv(a.only), Path(a.out).resolve() if a.out else None, a.timeout
+                    root,
+                    a.profile,
+                    _csv(a.skip),
+                    _csv(a.only),
+                    Path(a.out).resolve() if a.out else None,
+                    a.timeout,
+                    repo_tools=not a.no_repo_tools,
                 )
             # ASCII escapes survive any console encoding; the report file on disk stays UTF-8.
             print(json.dumps(report, indent=2) if a.json else verify.render(report))

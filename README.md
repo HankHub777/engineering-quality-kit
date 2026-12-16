@@ -44,6 +44,7 @@ eqk inspect PATH                         # read-only
 eqk plan    PATH --profile python-data   # what would change (diff), nothing written
 eqk apply   PATH --profile python-data --yes
 eqk verify  PATH                         # report -> PATH/.quality/reports/latest.json
+eqk verify  PATH --no-repo-tools         # use tools from PATH, not the repo's .venv/node_modules
 eqk revert  PATH [--remove-links]        # remove exactly what apply created
 ```
 
@@ -97,7 +98,7 @@ manifest `.quality/applied.json`.
 
 ```text
 eqk/                CLI (inspect, plan, apply, verify, revert), profiles/, templates/
-schema/             quality-result.v0.1.schema.json — the data contract
+schema/             quality-result.v0.2.schema.json — the data contract (v0.1: reports of eqk 0.1.x)
 skills/quality-adoption/   Agent Skill + eval cases
 examples/           python-new, python-existing, typescript-web, docs-basic
 tests/              unit + P0 acceptance tests (real tools, temp git repos)

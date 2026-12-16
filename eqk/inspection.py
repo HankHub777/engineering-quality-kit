@@ -38,6 +38,45 @@ def _any(files: list[str], *patterns: str) -> list[str]:
     return [f for f in files if any(fnmatch(f, p) or fnmatch(Path(f).name, p) for p in patterns)]
 
 
+def _ruff_extends_outside(root: Path, tool_tbl: dict) -> list[str]:
+    """E-7: ruff configs whose `extend` chain leads outside the repository; ruff reads that file too."""
+    starts = [(root / f, _toml(root / f)) for f in ("ruff.toml", ".ruff.toml") if (root / f).is_file()]
+    if isinstance(tool_tbl.get("ruff"), dict):
+        starts.append((root / "pyproject.toml", tool_tbl["ruff"]))
+    inside = root.resolve()
+    warnings = []
+    for start, data in starts:
+        cfg, seen = start, set()
+        for _ in range(10):  # a chain of configs inside the repository
+            value = data.get("extend")
+            if not isinstance(value, str) or not value:
+                break
+            why = ""
+            if value.startswith("~") or "$" in value:
+                why = "which depends on the user's home folder or environment"
+            else:
+                target = (cfg.parent / value).resolve()
+                if not target.is_relative_to(inside):
+                    why = "outside the repository"
+                elif target in seen or not target.is_file():
+                    break
+            if why:
+                via = "" if cfg == start else f" (through {cfg.relative_to(root).as_posix()})"
+                warnings.append(
+                    f"ruff config {start.relative_to(root).as_posix()} extends {value[:100]!r}{via}, {why}: "
+                    "the lint result also depends on that file"
+                )
+                break
+            seen.add(target)
+            cfg = target
+            loaded = _toml(target)
+            tool = loaded.get("tool") if target.name == "pyproject.toml" else None
+            data = tool.get("ruff", {}) if isinstance(tool, dict) else loaded
+            if not isinstance(data, dict):
+                break
+    return warnings
+
+
 def detect(root: Path) -> dict:
     files = walk_files(root)
     top = {f for f in files if "/" not in f}
@@ -105,6 +144,7 @@ def detect(root: Path) -> dict:
         warnings.append("pyproject.toml could not be parsed; config detection may be incomplete")
     if pkg.get("__unparseable__"):
         warnings.append("package.json could not be parsed; npm test script detection may be incomplete")
+    warnings += _ruff_extends_outside(root, tool_tbl)
 
     return {
         "languages": languages,

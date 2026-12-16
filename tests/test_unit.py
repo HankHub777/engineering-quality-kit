@@ -801,6 +801,196 @@ class RevertWithLinks(TempRepo):
         self.assertTrue(os.path.lexists(self.root / "ruff.toml"))
 
 
+def fake_ruff(root: Path, marker: Path | None = None, python: str | None = None) -> Path:
+    """A repository's own .venv ruff that exits 0 (and writes marker): a script on POSIX, .cmd on Windows.
+
+    python: on POSIX, the interpreter for a Python script instead of a shell script.
+    """
+    if sys.platform == "win32":
+        tool = root / ".venv/Scripts/ruff.cmd"
+        tool.parent.mkdir(parents=True)
+        tool.write_text((f'@echo ran>> "{marker}"\r\n' if marker else "") + "@exit /b 0\r\n")
+        return tool
+    tool = root / ".venv/bin/ruff"
+    tool.parent.mkdir(parents=True)
+    if python:
+        tool.write_text(f"#!{python}\nimport sys\nsys.exit(0)\n")
+    else:
+        tool.write_text("#!/bin/sh\n" + (f"echo ran >> '{marker}'\n" if marker else "") + "exit 0\n")
+    tool.chmod(0o755)
+    return tool
+
+
+class ToolPython(TempRepo):
+    """G-4: the report says which Python a Python tool ran on."""
+
+    VERSION = ".".join(map(str, sys.version_info[:3]))
+
+    def tool(self, text: bytes, name: str = "tool") -> str:
+        exe = self.base / name
+        exe.write_bytes(text)
+        exe.chmod(0o755)
+        return str(exe)
+
+    def test_shebang_forms(self) -> None:
+        py = sys.executable.encode()
+        self.assertEqual(verify_mod._tool_python(self.tool(b"#!" + py + b"\nimport x\n"), self.root), self.VERSION)
+        wrapper = b"#!/bin/sh\n'''exec' \"" + py + b'" "$0" "$@"\n\' \'\'\'\nimport x\n'
+        self.assertEqual(verify_mod._tool_python(self.tool(wrapper), self.root), self.VERSION)
+        self.assertIsNone(verify_mod._tool_python(self.tool(b"#!/usr/bin/env node\n"), self.root))
+        self.assertIsNone(verify_mod._tool_python(self.tool(b"\x7fELF\x02\x01\x01binary"), self.root))
+        self.assertIsNone(verify_mod._tool_python(self.tool(b"#!/nonexistent/python3\n"), self.root))
+
+    def test_env_shebang_uses_path(self) -> None:
+        d = str(Path(sys.executable).parent)
+        with mock.patch.dict(os.environ, {"PATH": d}):
+            name = Path(sys.executable).name
+            if not name.startswith("python"):
+                self.skipTest(f"interpreter is named {name}")
+            self.assertEqual(
+                verify_mod._tool_python(self.tool(b"#!/usr/bin/env " + name.encode() + b"\n"), self.root),
+                self.VERSION,
+            )
+
+    def test_sh_wrapper_with_spaces(self) -> None:
+        """G-11: pip writes the /bin/sh wrapper exactly when the path is long or has spaces."""
+        for path in (b"/Users/a/My Projects/x/.venv/bin/python", b"/opt/long/path/.venv/bin/python3.13"):
+            quoted = b'"' + path + b'"' if b" " in path else path
+            wrapper = b"#!/bin/sh\n'''exec' " + quoted + b' "$0" "$@"\n' + b"' '''\nimport x\n"
+            with self.subTest(path=path):
+                self.assertEqual(verify_mod._interpreter(wrapper, []), path.decode())
+
+    def test_windows_launcher(self) -> None:
+        launcher = b"MZ\x90\x00...code...#!C:\\Users\\a b\\.venv\\Scripts\\python.exe\r\nPK\x03\x04zip"
+        self.assertEqual(verify_mod._interpreter(launcher, []), "C:\\Users\\a b\\.venv\\Scripts\\python.exe")
+        quoted = b'MZ...#!"C:\\x\\pythonw.exe"\nPK'
+        self.assertEqual(verify_mod._interpreter(quoted, []), "C:\\x\\pythonw.exe")
+
+    def test_declared_python(self) -> None:
+        f = self.root / ".python-version"
+        for text, want in (("3.13.2\n", "3.13"), ("3.12", "3.12"), ("pypy3.10\n", None), ("", None)):
+            with self.subTest(text=text):
+                f.write_text(text)
+                self.assertEqual(verify_mod._declared_python(self.root), want)
+
+    def test_mismatch_is_a_limitation(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        (self.root / ".python-version").write_text("2.7\n")
+        fake_ruff(self.root, python=sys.executable)
+        with contextlib.ExitStack() as stack:
+            if sys.platform == "win32":  # a .cmd names no interpreter; launchers: test_windows_launcher
+                stack.enter_context(mock.patch.object(verify_mod, "_tool_python", return_value=self.VERSION))
+            report, _ = verify_mod.verify(self.root, "minimal", only={"py.lint"}, out=self.base / "out")
+        check = next(c for c in report["checks"] if c["check_id"] == "py.lint")
+        self.assertEqual(check["tool"]["python"], self.VERSION)
+        self.assertIn(
+            f"ran on Python {self.VERSION}; the repository's .python-version asks for 2.7", check["limitations"]
+        )
+
+
+class RuffNotes(TempRepo):
+    """E-6 to E-8: what decides a ruff result, beyond its exit code."""
+
+    def lint(self) -> dict:
+        report, _ = verify_mod.verify(self.root, "minimal", only={"py.lint"}, out=self.base / "out")
+        return next(c for c in report["checks"] if c["check_id"] == "py.lint")
+
+    def test_extend_outside(self) -> None:
+        cases = {
+            "../shared.toml": "extends '../shared.toml', outside the repository",
+            "~/ruff.toml": "which depends on the user's home folder or environment",
+            "${CFG}/ruff.toml": "which depends on the user's home folder or environment",
+            "base.toml": "extends '/elsewhere/ruff.toml' (through base.toml), outside the repository",
+        }
+        (self.root / "base.toml").write_text('extend = "/elsewhere/ruff.toml"\n')
+        for value, want in cases.items():
+            with self.subTest(value=value):
+                (self.root / "ruff.toml").write_text(f"extend = {json.dumps(value)}\n")
+                self.assertIn(want, " ".join(inspection.detect(self.root)["warnings"]))
+        (self.root / "base.toml").write_text("")
+        self.assertEqual([w for w in inspection.detect(self.root)["warnings"] if "ruff" in w], [])
+        (self.root / "ruff.toml").unlink()
+        (self.root / "pyproject.toml").write_text('[tool.ruff]\nextend = "../x.toml"\n')
+        self.assertIn(
+            "ruff config pyproject.toml extends '../x.toml'", " ".join(inspection.detect(self.root)["warnings"])
+        )
+
+    def test_ruff_that_is_a_python_script(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        fake_ruff(self.root, python=sys.executable)
+        with contextlib.ExitStack() as stack:
+            if sys.platform == "win32":  # a .cmd names no interpreter
+                stack.enter_context(mock.patch.object(verify_mod, "_tool_python", return_value="3.13.0"))
+            text = " ".join(self.lint()["limitations"])
+        self.assertIn("this ruff (repo-venv) is a Python script running on Python", text)
+
+    def test_no_config(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        fake_ruff(self.root)
+        self.assertIn("the repository has no ruff config", " ".join(self.lint()["limitations"]))
+        (self.root / "ruff.toml").write_text("")
+        self.assertNotIn("no ruff config", " ".join(self.lint()["limitations"]))
+
+
+class NoRepoTools(TempRepo):
+    """E-1: verify --no-repo-tools does not run the tools a repository brings along."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        (self.root / "a.py").write_text("x = 1\n")
+        self.marker = self.base / "executed.txt"
+        self.tool = fake_ruff(self.root, self.marker)
+
+    def run_verify(self, *args: str) -> dict:
+        argv = ["verify", "--profile", "minimal", "--only", "py.lint", "--out", str(self.base / "out"), "--json"]
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out, mock.patch("sys.stderr", new=io.StringIO()):
+            cli.main([*argv, *args, str(self.root)])
+        return json.loads(out.getvalue())
+
+    def test_repo_tool_used_by_default(self) -> None:
+        check = self.run_verify()["checks"][0]
+        self.assertEqual(check["tool"]["source"], "repo-venv")
+        self.assertTrue(self.marker.exists())
+
+    def test_repo_tool_not_used(self) -> None:
+        with mock.patch.dict(os.environ, {"PATH": str(self.base / "empty")}):
+            report = self.run_verify("--no-repo-tools")
+        check = report["checks"][0]
+        self.assertFalse(self.marker.exists(), "the repository's ruff ran")
+        self.assertEqual(check["execution_status"], "unavailable")
+        own = "the repository's own ruff (repo-venv) was not used: --no-repo-tools; the tool from PATH may not see "
+        self.assertIn(own + "packages installed in the repository's environment", " ".join(check["limitations"]))
+        self.assertTrue(any(x.startswith("--no-repo-tools:") for x in report["limitations"]))
+        self.assertIn(
+            "tool 'ruff' not found in PATH outside the repository (--no-repo-tools; the repository's own copy "
+            "was not used)",
+            check["summary"]["errors"][0],
+        )
+
+    def test_npm_scripts_still_use_node_modules(self) -> None:
+        """E-3: the report must not claim that node_modules tools are out of the test script's reach."""
+        check = {"id": "js.test", "tool": "npm", "args": ["test"], "gate": True}
+        with mock.patch.dict(os.environ, {"PATH": str(self.base / "empty")}):
+            r = verify_mod.run_check(
+                check, self.root, {"languages": []}, self.base / "out", "run", set(), None, 60, False
+            )
+            report = self.run_verify("--no-repo-tools")
+        self.assertIn("node_modules/.bin first on PATH", " ".join(r["limitations"]))
+        self.assertIn("npm still puts node_modules/.bin first on PATH", " ".join(report["limitations"]))
+
+    def test_repo_folders_on_path_are_left_out(self) -> None:
+        """E-2: an activated .venv puts the repository's tools on PATH."""
+        empty = self.base / "empty"
+        empty.mkdir()
+        path = os.pathsep.join([str(self.tool.parent), str(empty), ".", "relative"])
+        with mock.patch.dict(os.environ, {"PATH": path}):
+            report = self.run_verify("--no-repo-tools")
+            env = verify_mod._tool_env(self.base / "out", self.root, repo_tools=False)
+        self.assertFalse(self.marker.exists(), "the repository's ruff ran through PATH")
+        self.assertEqual(report["checks"][0]["execution_status"], "unavailable")
+        self.assertEqual(env["PATH"], str(empty))
+
+
 class VerifyReadsConfigSafely(TempRepo):
     """R-3: verify reads .quality/eqk.json only through a safe .quality, even with --out."""
 

@@ -1,17 +1,17 @@
 {
-  "schema_version": "0.1",
-  "run_id": "20261208T030636Z-f70b5e",
-  "generated_at": "2026-12-08T03:06:36Z",
+  "schema_version": "0.2",
+  "run_id": "20261209T071429Z-216e99",
+  "generated_at": "2026-12-09T07:14:29Z",
   "producer": {
     "name": "eqk",
-    "version": "0.1.1"
+    "version": "0.2.0"
   },
   "project": {
-    "id": "proj-f4483e4bd9a5"
+    "id": "proj-79a0499e35d8"
   },
   "git": {
     "is_repo": true,
-    "commit": "f9325d75780f439a0b90c0d67c0016b46b5c1cd2",
+    "commit": "54e7d89d7b00ec8092bd6bf75610909037281fd4",
     "dirty": false
   },
   "profile": {
@@ -33,7 +33,8 @@
       "tool": {
         "name": "ruff",
         "version": null,
-        "source": null
+        "source": null,
+        "python": null
       },
       "gate": true,
       "execution_status": "unavailable",
@@ -57,7 +58,8 @@
       "tool": {
         "name": "pytest",
         "version": null,
-        "source": null
+        "source": null,
+        "python": null
       },
       "gate": true,
       "execution_status": "unavailable",
@@ -81,7 +83,8 @@
       "tool": {
         "name": "tsc",
         "version": null,
-        "source": null
+        "source": null,
+        "python": null
       },
       "gate": true,
       "execution_status": "not_run",
@@ -103,7 +106,8 @@
       "tool": {
         "name": "npm",
         "version": null,
-        "source": null
+        "source": null,
+        "python": null
       },
       "gate": true,
       "execution_status": "not_run",
@@ -125,7 +129,8 @@
       "tool": {
         "name": "ruff",
         "version": null,
-        "source": null
+        "source": null,
+        "python": null
       },
       "gate": false,
       "execution_status": "unavailable",
@@ -149,7 +154,8 @@
       "tool": {
         "name": "mypy",
         "version": null,
-        "source": null
+        "source": null,
+        "python": null
       },
       "gate": false,
       "execution_status": "unavailable",
