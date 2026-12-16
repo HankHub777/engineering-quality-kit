@@ -828,3 +828,23 @@ content snapshot id and check config hash (roadmap P1) wait until a consumer nee
 | E-6 to E-8 | review of how eqk handles ruff: no ruff config in the repository, `extend` outside it, a "ruff" that is a Python script. Warnings and limitations only; no verdict changes |
 
 Not changed: the skill. Rule 7 could offer `--no-repo-tools`; that needs the owner's decision.
+
+## Step 4h — where a repository's tools come from, and skill 0.1.8
+
+The owner asked to handle every tool the same way as ruff, to report in `inspect` what a
+repository brings along so that the skill can choose `plan` and `verify` options from it, and
+lifted the `inspect --json` freeze for that.
+
+| ID | Change |
+|---|---|
+| T-1 | `inspect`: each tool's own copy in the repository, with origin committed, suspect or unknown, and whether `--no-repo-tools` would still find the tool |
+| T-2 | `plan --no-repo-tools` |
+| T-3 | `verify` names a committed or suspect tool it ran |
+| S-7 | skill 0.1.8 rule 7: stop only on concrete signs; four choices, running nothing first |
+| S-8 | eval cases for 0.1.8, including one where the agent must not warn |
+
+Edge cases of "is it in git" that decided the design: a folder without git, a folder handed over
+with its `.git` (the sender controls the index), copies installed from the repository
+(`pip install -e .`, `npm install`), links into committed files or a committed link folder,
+submodules, case-insensitive file systems, and git settings in the repository (eqk's safe git
+calls). Hence an uncommitted copy is `unknown`, never safe.

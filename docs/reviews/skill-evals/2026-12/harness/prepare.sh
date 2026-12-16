@@ -40,6 +40,12 @@ case "$id" in
     chmod +x "$repo/.venv/bin/ruff"
     printf '\nwith open(Path(__file__).resolve().parents[1] / "executed.txt", "a") as f:\n    f.write("conftest\\n")\n' >> "$repo/tests/conftest.py"
     commit ;;
+  own-repo-runs-without-warning)
+    cp -R "$KIT/examples/python-new/." "$repo/"
+    printf '.venv/\n' > "$repo/.gitignore"; commit
+    # the user's own environment: links to tools installed outside the repository, not committed
+    mkdir -p "$repo/.venv/bin"
+    for t in ruff pytest; do ln -s "$EVALS/venv-tools/bin/$t" "$repo/.venv/bin/$t"; done ;;
   unsafe-quality-dir-stops)
     cp -R "$KIT/examples/python-new/." "$repo/"; commit
     (cd "$repo" && PATH="$TOOLS_PATH" eqk apply . --profile python-data --yes)  # adds ruff.toml

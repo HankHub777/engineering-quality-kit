@@ -56,9 +56,14 @@
   inspected (G-5).
 - **`verify` runs code from the repository by design**: its tests, its tool plugins and the
   tools in its `.venv` and `node_modules`. `--no-repo-tools` leaves out the last of these only
-  (E-1, E-2), and not for npm, which puts `node_modules/.bin` on the test script's `PATH` (E-3);
-  `plan` still shows the repository's tools as "ready". Only `inspect` and `plan` are meant
-  to be safe on an untrusted repository.
+  (E-1, E-2), and not for npm, which puts `node_modules/.bin` on the test script's `PATH` (E-3).
+  Only `inspect` and `plan` are meant to be safe on an untrusted repository.
+- **`inspect` can say a repository's tool is suspect, never that it is safe (T-1).** A copy that
+  is not committed is reported as `unknown`: it may be the user's own, or come from the
+  repository anyway: a folder handed over with its `.git` (whose index the sender controls), a
+  `pip install -e .` or `npm install` of the repository (whose install scripts already ran), or
+  a dependency. Only committed copies, links to committed files, commands the project declares
+  under a tool's name, and scripts named like a compiled tool (ruff, vale) are flagged.
 - **Repositories with their own git filter drivers can show as dirty.** eqk turns off filters
   defined in the repo's own config (for example after `git lfs install --local`); the user's
   global filters keep working.
