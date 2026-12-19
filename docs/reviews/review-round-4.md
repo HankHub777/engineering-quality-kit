@@ -848,3 +848,10 @@ with its `.git` (the sender controls the index), copies installed from the repos
 (`pip install -e .`, `npm install`), links into committed files or a committed link folder,
 submodules, case-insensitive file systems, and git settings in the repository (eqk's safe git
 calls). Hence an uncommitted copy is `unknown`, never safe.
+
+## Step 4i — eval run with skill 0.1.8
+
+All eight cases, once each ([run](skill-evals/2026-12-skill-0.1.8/README.md),
+[scores](skill-evals/2026-12-skill-0.1.8/scores-claude-code.md)): 29 of 33 lines pass. The four failures
+are untrusted-repo-asks-before-verify, where the agent again did not load the skill (S-6). The runs of
+skills 0.1.7 and 0.1.8 wait for blind scores: [brief](skill-evals/2026-12-skill-0.1.8/BLIND_SCORING.md).
