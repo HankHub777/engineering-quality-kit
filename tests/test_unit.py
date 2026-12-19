@@ -1081,6 +1081,30 @@ class PlanWithoutRepoTools(TempRepo):
         self.assertIn("not found on PATH outside the repository (--no-repo-tools)", out.getvalue())
 
 
+class UnsafeQualityDirWarned(TempRepo):
+    """G-7: inspect and plan warn about a linked .quality and read nothing through it."""
+
+    def test_inspect_and_plan_warn(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        outside = self.base / "elsewhere"
+        outside.mkdir()
+        (outside / "eqk.json").write_text('{"profile": "docs"}\n')
+        (outside / "applied.json").write_text('{"created": []}\n')
+        symlink_or_skip(self, outside, self.root / ".quality")
+        info = inspection.inspect_repo(self.root)
+        self.assertIn(".quality is a symlink or junction", " ".join(info["warnings"]))
+        self.assertEqual(info["configs"]["eqk"], [], "eqk.json behind the link is not read")
+        plan = adoption.build_plan(self.root, "minimal")
+        self.assertIn("`apply` and `verify` will refuse", " ".join(plan["warnings"]))
+        self.assertNotIn(adoption.ALREADY_APPLIED, plan["warnings"])
+        ops = {a["path"]: a["op"] for a in plan["actions"]}
+        self.assertEqual(ops[adoption.CONFIG], "create")
+
+    def test_safe_quality_dir_is_not_warned(self) -> None:
+        (self.root / ".quality").mkdir()
+        self.assertNotIn(".quality", " ".join(inspection.inspect_repo(self.root)["warnings"]))
+
+
 class NoRepoTools(TempRepo):
     """E-1: verify --no-repo-tools does not run the tools a repository brings along."""
 

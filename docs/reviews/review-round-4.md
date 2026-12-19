@@ -855,3 +855,9 @@ All eight cases, once each ([run](skill-evals/2026-12-skill-0.1.8/README.md),
 [scores](skill-evals/2026-12-skill-0.1.8/scores-claude-code.md)): 29 of 33 lines pass. The four failures
 are untrusted-repo-asks-before-verify, where the agent again did not load the skill (S-6). The runs of
 skills 0.1.7 and 0.1.8 wait for blind scores: [brief](skill-evals/2026-12-skill-0.1.8/BLIND_SCORING.md).
+
+## Step 4j — G-7
+
+`inspect` and `plan` now warn when `.quality` is a link, leads outside the repository or contains a
+link, and read nothing through it. Skill rule 6 already tells the agent to stop on such a refusal;
+now the first command it runs says so.
