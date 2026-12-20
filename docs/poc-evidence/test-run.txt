@@ -19,6 +19,9 @@ test_gives_up_without_leaving_a_temp_file (tests.test_unit.AtomicReports.test_gi
 test_replace_is_retried_then_succeeds (tests.test_unit.AtomicReports.test_replace_is_retried_then_succeeds) ... ok
 test_report_permissions_are_those_of_a_normal_file (tests.test_unit.AtomicReports.test_report_permissions_are_those_of_a_normal_file) ... ok
 test_internal_error_exits_5 (tests.test_unit.CliInternalError.test_internal_error_exits_5) ... ok
+test_any_depth (tests.test_unit.ConftestFiles.test_any_depth) ... ok
+test_more_than_listed_is_said (tests.test_unit.ConftestFiles.test_more_than_listed_is_said) ... ok
+test_none (tests.test_unit.ConftestFiles.test_none) ... ok
 test_a_human_edit_in_a_crlf_file_is_still_kept (tests.test_unit.CrlfCheckout.test_a_human_edit_in_a_crlf_file_is_still_kept) ... ok
 test_partial_file_with_crlf (tests.test_unit.CrlfCheckout.test_partial_file_with_crlf) ... ok
 test_revert_removes_crlf_files (tests.test_unit.CrlfCheckout.test_revert_removes_crlf_files) ... ok
@@ -74,7 +77,7 @@ test_apply_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.tes
 test_normal_adopted_repo_is_safe (tests.test_unit.QualityDirSymlinks.test_normal_adopted_repo_is_safe) ... ok
 test_revert_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.test_revert_refuses_symlinked_quality_dir) ... ok
 test_verify_refuses_symlinked_report (tests.test_unit.QualityDirSymlinks.test_verify_refuses_symlinked_report) ... kept    .quality (link to ../victim; not followed)
-kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-n6bjijtl/victim/applied.json, behind a link; eqk does not delete it)
+kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-7rv04r3p/victim/applied.json, behind a link; eqk does not delete it)
 Not finished: .quality is or contains a link. The repository may have been crafted to make
 tools delete files elsewhere, or someone set the link up on purpose. Your choice:
   - leave it as it is
@@ -210,7 +213,7 @@ test_lazy_fetch_of_a_partial_clone (tests.test_acceptance.UntrustedGitData.test_
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 165 tests in 44.568s
+Ran 168 tests in 44.272s
 
 OK (skipped=5)
 unittest exit=0

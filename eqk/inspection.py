@@ -89,6 +89,9 @@ def _ruff_extends_outside(root: Path, tool_tbl: dict) -> list[str]:
     return warnings
 
 
+CONFTEST_LIMIT = 20
+
+
 def detect(root: Path) -> dict:
     from .adoption import quality_dir_safe  # here: adoption imports this module
 
@@ -138,6 +141,8 @@ def detect(root: Path) -> dict:
             + (["tox.ini [pytest]"] if _ini_has(root / "tox.ini", "pytest") else [])
         ),
         "python_tests": sorted(_any(files, "test_*.py", "*_test.py"))[:20],
+        # pytest imports every conftest.py on the way to the tests it collects, at any depth (F2).
+        "python_conftest": sorted(_any(files, "conftest.py"))[:CONFTEST_LIMIT],
         "tsconfig": ["tsconfig.json"] if "tsconfig.json" in top else [],
         "eslint_config": sorted(_any(list(top), "eslint.config.*", ".eslintrc*")),
         "npm_test_script": [f"package.json scripts.test = {npm_test!r}"]
@@ -159,6 +164,12 @@ def detect(root: Path) -> dict:
         warnings.append("pyproject.toml could not be parsed; config detection may be incomplete")
     if pkg.get("__unparseable__"):
         warnings.append("package.json could not be parsed; npm test script detection may be incomplete")
+    conftests = len(_any(files, "conftest.py"))
+    if conftests > CONFTEST_LIMIT:
+        warnings.append(
+            f"{conftests} conftest.py files found; only the first {CONFTEST_LIMIT} are listed in python_conftest, "
+            "and pytest may import any of them"
+        )
     warnings += _ruff_extends_outside(root, tool_tbl)
     if not qdir_ok:
         warnings.append(
