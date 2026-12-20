@@ -45,6 +45,7 @@ eqk plan    PATH --profile python-data   # what would change (diff), nothing wri
 eqk apply   PATH --profile python-data --yes
 eqk verify  PATH                         # report -> PATH/.quality/reports/latest.json
 eqk verify  PATH --no-repo-tools         # use tools from PATH, not the repo's .venv/node_modules
+eqk verify  PATH --use-repo-tools        # also when the repo commits its own tools (else nothing runs)
 eqk plan    PATH --profile minimal --no-repo-tools   # which tools that would find
 eqk revert  PATH [--remove-links]        # remove exactly what apply created
 ```
@@ -53,7 +54,7 @@ eqk revert  PATH [--remove-links]        # remove exactly what apply created
 |---|---|
 | 0 | pass — every applicable gate check executed and passed |
 | 1 | fail — at least one gate check failed |
-| 2 | incomplete — no failure, but some gate has no passing evidence (tool missing, skipped, no tests) |
+| 2 | incomplete — no failure, but some gate has no passing evidence (tool missing, skipped, no tests, or nothing run because the repository brings its own tools) |
 | 3 | apply without `--yes`: plan printed, nothing written |
 | 4 | usage / state error (e.g. invalid command-line arguments, already applied, revert kept edited files) |
 | 5 | internal error — eqk itself crashed; not a statement about the code under test |

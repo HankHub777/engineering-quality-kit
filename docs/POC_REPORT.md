@@ -1,12 +1,12 @@
 # P0 PoC report
 
-Run: 2026-12-09 (after report schema 0.2, eqk 0.2.0; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
+Run: 2026-12-14 (eqk 0.3.0; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
 tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 [poc-evidence/environment.txt](poc-evidence/environment.txt).
 
 Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 
-**Result: 153 tests, 148 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
+**Result: 165 tests, 160 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
 5 skips are the "needs Windows …" tests; they run on the Windows CI jobs.
 
 ## Acceptance criteria
@@ -291,6 +291,16 @@ here; CI shows whether pip's launchers there give a version.
 | ID | Problem | Change | Test |
 |---|---|---|---|
 | G-7 | `inspect` and `plan` read through a linked `.quality` without a warning; only `apply` and `verify` refused. An agent took `plan`'s silence as a reason not to trust `revert` (0.1.4 eval) | a warning in `inspect`, `plan` and verify's limitations; `eqk.json` and `applied.json` behind the link are not read | `UnsafeQualityDirWarned` |
+
+## A repository that brings its own tools runs nothing by default (S-6, eqk 0.3.0)
+
+| ID | Problem | Change | Test |
+|---|---|---|---|
+| S-6 (core) | In a repository that commits or plants a tool (origin `committed` or `suspect`), `eqk verify` ran it, and its tests with them. Blocking only that tool would not have been enough: in the S-6 eval fixture pytest comes from `PATH`, so the repository's `conftest.py` would still run | plain `verify` runs no check there: every applicable check is `not_run`, overall `incomplete` (exit 2), and the report names the tools and the two ways on. `--no-repo-tools` (tools from `PATH`; the tests still run) and the new `--use-repo-tools` (the previous behaviour) are the user's choice; they exclude each other. `plan` shows the checks as `BLOCKED` and takes the same flags. The condition is the one inspect already warns about and skill rule 7 stops on; it also covers a copy reached through a `PATH` entry inside the repository (an activated `env/bin`), not only `.venv`, `venv` and `node_modules/.bin`. Unknown origin (the user's own `.venv`) is unchanged. Report schema stays 0.2 | `RepoBringsTools`, `S6RepoBringsItsOwnTool` (the eval fixture with real pytest) |
+| S-6 (skill) | Rule 7's option "run it as it is" would no longer run anything; option 2 did not say that mypy plugins, JavaScript ESLint configs and npm scripts still run the repository's code | skill 0.1.9 (requires eqk 0.3.0): option 4 names `--use-repo-tools`, option 2 names the checks that may still run repository code and says eqk cannot tell whether a plugin is set up, and the agent may not pick either flag itself | `Skill` (versions agree) |
+
+This protects only runs that go through eqk. An agent that runs pytest itself, as in the S-6 eval,
+is not stopped by it ([limitations](LIMITATIONS_AND_ROADMAP.md)).
 
 ## Not verified (honest gaps)
 

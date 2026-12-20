@@ -2,8 +2,8 @@
 name: quality-adoption
 description: Add, check, or remove lint/type/test quality gates in a Python, TypeScript or docs repository using engineering-quality-kit (eqk), with evidence-backed results. Use when asked to "set up quality checks", "add linting/tests to this repo", "is this repo passing its checks", or to adopt quality tooling in an existing project without breaking its setup. Not for writing the tests themselves or fixing the lint findings.
 metadata:
-  version: 0.1.8
-  requires: eqk >= 0.2.0, Python 3.11+
+  version: 0.1.9
+  requires: eqk >= 0.3.0, Python 3.11+
 ---
 
 # Quality adoption
@@ -40,8 +40,10 @@ the evidence honestly.
      lead to the real target. **This needs eqk 0.1.1 or newer (`eqk --version`).** With an older
      version, do not run `revert` when `.quality` is or contains a link: stop and say so.
 7. **Running the project's code.** `eqk verify` runs the project's code: its tests, tool plugins and
-   configs that run code (mypy plugins, ESLint configs), and by default the tools in its `.venv`,
-   `venv` or `node_modules`. Skipping the tests does not avoid all of that.
+   configs that run code (mypy plugins, ESLint configs), and the tools in its `.venv`, `venv` or
+   `node_modules`. Skipping the tests does not avoid all of that. When the repository brings its own
+   tool (origin `committed` or `suspect`), `eqk verify` runs no check and reports `incomplete` unless
+   `--no-repo-tools` or `--use-repo-tools` is passed.
    - Being asked to run or report the checks is a go-ahead. Being asked only to set up or remove
      the kit is not: ask for `verify` together with the plan and say that it runs the project's code.
    - **Stop and ask first, even when checks were requested, only when** the user says the
@@ -51,10 +53,18 @@ the evidence honestly.
      tools that ran (`tool.source` in the report).
    - When you stop, name what would run (inspect's `repo` paths, the tests) and offer, in this
      order: (1) run nothing; (2) `eqk verify --no-repo-tools --skip <test checks>`: the user's own
-     tools, no tests, so the result is `incomplete`; (3) `eqk verify --no-repo-tools`: the tests
-     still run the repository's code, and npm scripts still use its `node_modules/.bin`; (4) run
-     it as it is. Recommend nothing beyond (1). For (2) and (3), say which checks would have no
-     tool (`available_without_repo_tools`, or `eqk plan --no-repo-tools`); do not install any.
+     tools, no tests, so the result is `incomplete`. This still runs repository code where a check
+     loads it: mypy plugins, ESLint configs written in JavaScript, npm scripts. Name the checks
+     that may do so (`py.types`, `ts.lint`, `js.test`, where the plan lists them as applicable);
+     eqk does not tell whether a plugin or a JavaScript config is set up, so say that too, and skip
+     them as well if the user wants nothing of the repository's to run; (3) `eqk verify --no-repo-tools`: the tests still run the repository's
+     code, and npm scripts still use its `node_modules/.bin`; (4) run it as it is: `eqk verify`, or
+     `eqk verify --use-repo-tools` when the repository brings its own tool. Recommend nothing beyond
+     (1). For (2) and (3), say which checks would have no tool (`available_without_repo_tools`, or
+     `eqk plan --no-repo-tools`); do not install any.
+   - `--no-repo-tools` and `--use-repo-tools` are the user's choice, not yours: when eqk reports
+     that it ran nothing because the repository brings its own tools, stop and ask as above. Do not
+     run the checks, the tests or the tools yourself instead.
    - Ask once per repository in a conversation: a yes covers later runs with the same options.
      Never record that consent in the repository.
    - Do not describe a protection, such as a sandbox, as making it safe unless you have checked
@@ -70,9 +80,9 @@ Python can run files from the repository you are checking before eqk starts.
 
 ```bash
 eqk inspect [PATH] [--json]
-eqk plan    [PATH] --profile {minimal|python-data|typescript-web|docs} [--no-repo-tools] [--json]
+eqk plan    [PATH] --profile {minimal|python-data|typescript-web|docs} [--no-repo-tools|--use-repo-tools] [--json]
 eqk apply   [PATH] --profile NAME --yes
-eqk verify  [PATH] [--profile NAME] [--skip ids] [--only ids] [--no-repo-tools] [--json]
+eqk verify  [PATH] [--profile NAME] [--skip ids] [--only ids] [--no-repo-tools|--use-repo-tools] [--json]
 eqk revert  [PATH] [--remove-links] [--force]
 ```
 
@@ -98,7 +108,8 @@ offline or locked-down environments are expected — report, don't work around.
 - Overall `fail`: list the failing gate checks with their first errors and the
   evidence log path (`.quality/evidence/<run>/<check>.log`).
 - Overall `incomplete`: name each gate without a passing result and why
-  (`unavailable` tool, `not_run` by `--skip`, `unknown` e.g. no tests collected).
+  (`unavailable` tool, `not_run` by `--skip` or because the repository brings its own tools,
+  `unknown` e.g. no tests collected).
 - `warning` comes from non-gate checks (format, types); mention, don't block.
 
 ## Undo

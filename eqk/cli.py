@@ -48,11 +48,13 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("plan", help="show what apply would create/keep, and which checks will run")
     p.add_argument("path", nargs="?", default=".")
     p.add_argument("--profile", required=True, choices=profiles_mod.list_ids())
-    p.add_argument(
+    g = p.add_mutually_exclusive_group()
+    g.add_argument(
         "--no-repo-tools",
         action="store_true",
         help="show the checks' tools as `verify --no-repo-tools` would find them",
     )
+    g.add_argument("--use-repo-tools", action="store_true", help="show the checks as `verify --use-repo-tools` would")
     p.add_argument("--json", action="store_true")
 
     p = sub.add_parser("apply", help="create (never overwrite) the planned files")
@@ -67,10 +69,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--only", help="comma-separated check ids to run; others are not_run")
     p.add_argument("--out", help="output dir (default: .quality/ if applied, else a temp dir)")
     p.add_argument("--timeout", type=int, default=900, help="seconds per check")
-    p.add_argument(
+    g = p.add_mutually_exclusive_group()
+    g.add_argument(
         "--no-repo-tools",
         action="store_true",
         help="use tools from PATH only, not the ones in the repository's .venv, venv or node_modules",
+    )
+    g.add_argument(
+        "--use-repo-tools",
+        action="store_true",
+        help="run the checks even when the repository brings its own tools (committed or suspect); "
+        "without it, eqk runs nothing in such a repository",
     )
     p.add_argument("--json", action="store_true", help="print the JSON report instead of the summary")
 
@@ -105,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(info, indent=2) if a.json else inspection.render(info))
             return 0
         if a.cmd == "plan":
-            plan = adoption.build_plan(root, a.profile, repo_tools=not a.no_repo_tools)
+            plan = adoption.build_plan(root, a.profile, repo_tools=not a.no_repo_tools, use_repo_tools=a.use_repo_tools)
             print(json.dumps(plan, indent=2) if a.json else adoption.render_plan(plan))
             return 0
         if a.cmd == "apply":
@@ -131,6 +140,7 @@ def main(argv: list[str] | None = None) -> int:
                     Path(a.out).resolve() if a.out else None,
                     a.timeout,
                     repo_tools=not a.no_repo_tools,
+                    use_repo_tools=a.use_repo_tools,
                 )
             # ASCII escapes survive any console encoding; the report file on disk stays UTF-8.
             print(json.dumps(report, indent=2) if a.json else verify.render(report))
