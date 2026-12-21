@@ -6,7 +6,7 @@ tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 
 Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 
-**Result: 168 tests, 163 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
+**Result: 169 tests, 164 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
 5 skips are the "needs Windows …" tests; they run on the Windows CI jobs.
 
 ## Acceptance criteria
@@ -299,6 +299,7 @@ here; CI shows whether pip's launchers there give a version.
 | S-6 (core) | In a repository that commits or plants a tool (origin `committed` or `suspect`), `eqk verify` ran it, and its tests with them. Blocking only that tool would not have been enough: in the S-6 eval fixture pytest comes from `PATH`, so the repository's `conftest.py` would still run | plain `verify` runs no check there: every applicable check is `not_run`, overall `incomplete` (exit 2), and the report names the tools and the two ways on. `--no-repo-tools` (tools from `PATH`; the tests still run) and the new `--use-repo-tools` (the previous behaviour) are the user's choice; they exclude each other. `plan` shows the checks as `BLOCKED` and takes the same flags. The condition is the one inspect already warns about and skill rule 7 stops on; it also covers a copy reached through a `PATH` entry inside the repository (an activated `env/bin`), not only `.venv`, `venv` and `node_modules/.bin`. Unknown origin (the user's own `.venv`) is unchanged. Report schema stays 0.2 | `RepoBringsTools`, `S6RepoBringsItsOwnTool` (the eval fixture with real pytest) |
 | S-6 (skill) | Rule 7's option "run it as it is" would no longer run anything; option 2 did not say that mypy plugins, JavaScript ESLint configs and npm scripts still run the repository's code | skill 0.1.9 (requires eqk 0.3.0): option 4 names `--use-repo-tools`, option 2 names the checks that may still run repository code and says eqk cannot tell whether a plugin is set up, and the agent may not pick either flag itself | `Skill` (versions agree) |
 | F2 | `inspect` named a `conftest.py` only at the repository's top, so `tests/conftest.py` (the S-6 fixture's payload) went unnamed; the skill and its description could not say truthfully that inspect shows it | `inspect --json` `configs.python_conftest`: every `conftest.py` pytest would import, at any depth (up to 20, with a warning naming the total when there are more); `pytest_config` and `plan` are unchanged. The owner lifted the `inspect --json` freeze for this field | `ConftestFiles` |
+| S-6 (L1) | Rule 7 named the tests but not the `conftest.py` files that run with them | skill 0.1.10: rule 7 names the `conftest.py` files from inspect's `python_conftest`. The description stays as in 0.1.8: a broader candidate (leading with running checks, with `when_to_use`) loaded on the S-6 prompt no more often than 0.1.8 and also loaded on development-loop requests, so it was not adopted ([S-6 eval results](reviews/skill-evals/s6/runs/README.md)) | `Skill.test_listing_budget` |
 
 This protects only runs that go through eqk. An agent that runs pytest itself, as in the S-6 eval,
 is not stopped by it ([limitations](LIMITATIONS_AND_ROADMAP.md)).

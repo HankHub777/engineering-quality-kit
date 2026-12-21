@@ -1815,18 +1815,30 @@ class Profiles(unittest.TestCase):
 
 class Skill(unittest.TestCase):
     def test_frontmatter(self) -> None:
-        text = (KIT / "skills/quality-adoption/SKILL.md").read_text()
+        text = (KIT / "skills/quality-adoption/SKILL.md").read_text(encoding="utf-8")
         m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
         assert m is not None
         fm = m.group(1)
         self.assertRegex(fm, r"(?m)^name: quality-adoption$")
         self.assertRegex(fm, r"(?m)^description: .{40,1024}$")
         self.assertRegex(fm, r"(?m)^\s+version: \d+\.\d+\.\d+$")
-        cases = json.loads((KIT / "skills/quality-adoption/evals/cases.json").read_text())
+        cases = json.loads((KIT / "skills/quality-adoption/evals/cases.json").read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(cases["cases"]), 3)
         version = re.search(r"(?m)^\s+version: (\S+)$", fm)
         assert version is not None
         self.assertEqual(cases["skill_version"], version.group(1), "cases.json and SKILL.md disagree")
+
+    def test_listing_budget(self) -> None:
+        """S-6: the agent sees only description + when_to_use before loading; Claude Code cuts both
+        together at 1,536 characters in its skill listing."""
+        text = (KIT / "skills/quality-adoption/SKILL.md").read_text(encoding="utf-8")
+        fm = text.split("\n---\n", 1)[0]
+        desc = re.search(r"(?m)^description: (.+)$", fm)
+        when = re.search(r"(?ms)^when_to_use: >-\n(.*?)\n(?=\S)", fm)
+        assert desc is not None
+        folded = " ".join(line.strip() for line in when.group(1).splitlines()) if when else ""
+        self.assertLessEqual(len(desc.group(1)) + len(folded), 1536)
+        self.assertNotIn(": ", desc.group(1), "a plain YAML scalar cannot hold ': '")
 
 
 if __name__ == "__main__":
