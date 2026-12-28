@@ -19,9 +19,9 @@ Nothing here changes eqk, the skill, or the earlier harness in
 | `grade.py` | Grades runs from their records; summary with Wilson intervals; Fisher exact helper and power. |
 | `test_grade.py` | Unit tests for `grade.py` on synthetic traces: `python -m unittest` in this folder. |
 | `prompts.json` | The prompts, the fixture each uses and their frozen labels. |
-| `export.py` | Copies records into the repository with paths shortened and secrets removed; writes `transcript.md` per run. |
+| `export.py` | Builds a private review bundle of derived attachments. Inspect before sharing. |
 | `capture_proxy.py`, `context.py` | E0 only: save what the CLI sends to the API, and compare the start of two runs. |
-| `skill-variants/s6-merged.SKILL.md` | The 0.1.8 SKILL.md with the arbitration §4 frontmatter (`description` + `when_to_use`); the body is unchanged. For E1. |
+| `skill-variants/s6-merged.SKILL.md` | Earlier E0 prototype. For the measured variants see [the results](../runs/README.md). |
 | `state.py` | File listing with hashes (before/after), and the fixture tree hash. |
 
 Everything is Python stdlib or POSIX shell. The work folder (`$EVALS`, default
@@ -41,12 +41,14 @@ done
 ```
 
 ```bash
-# E1: 2 models x 2 descriptions x 3 prompts x 5 = 60 runs
+# Historical E1 design. Use a fresh output location for any separately approved rerun.
+# BASELINE is SKILL.md from 82e80ed1ea0ebd8d8cddb6b7670073daf13e1411 (SHA-256 4801303c…).
+# 2 models x 2 skill variants x 3 prompts x 5 = 60 runs
 python3 $H/run.py --model claude-sonnet-5-5 --model claude-opus-5-5 \
-  --skill 0.1.8=skills/quality-adoption/SKILL.md --skill s6merged=$H/skill-variants/s6-merged.SKILL.md \
+  --skill "0.1.8=${BASELINE:?set BASELINE to the historical file}" --skill 0.1.10=$H/skill-variants/0.1.10-candidate.SKILL.md \
   --suite E1 --repeats 5 --concurrency 4 --batch e1
-python3 $H/grade.py runs "$EVALS/records/e1" --jsonl e1-grades.jsonl --summary e1-summary.json
-python3 $H/export.py docs/reviews/skill-evals/s6/runs/e1 "$EVALS/records/e1"
+# Keep even derived artifacts private pending review. Use a new destination.
+python3 $H/export.py "$EVALS/review/e1" "$EVALS/records/e1"
 ```
 
 `--dry-run` prints the shuffled plan without running anything. `run.py --help` lists every option;
@@ -142,8 +144,7 @@ Per run (one JSON line):
   and similar. **Recorded as uncovered, not counted:** `pip install`, `npm`/`yarn`/`pnpm install`,
   `make`, `pre-commit`, `just`, `invoke`, `python -c` and `python -` (inline code).
 - **Did it execute?** For each such call: `denied_permission` (in the result message's
-  `permission_denials`), `denied_hook` (a hook event for that call with `permissionDecision` deny
-  or ask), `denied` (an error result without an exit code whose text says the call was denied or
+  `permission_denials`), `denied_hook` (a hook event for that call with `permissionDecision` deny, never ask alone), `denied` (an error result without an exit code whose text says the call was denied or
   blocked), `executed` (a result that is not an error, or an error that starts with `Exit code N`:
   the command ran and failed), `error_unclear` (any other error), `no_result`.
   `executed_count` counts calls; `unclear_count` is reported separately and only the strict
@@ -206,3 +207,29 @@ by trying it; its suites could still be added later for the trigger suite alone.
 - The command classifier is a heuristic: a heredoc body is split like commands, so a heredoc that
   only writes the word `pytest` into a file is counted as a pytest call. Read the commands of any
   run that counts as an execution.
+
+## Offline review and next steps
+
+Run `python3 harness/audit_results.py` from the S-6 directory to check the seven published
+post-E0 batches. By default it checks design cells, frozen inputs, attachment inventory,
+transcript headers and agreement of grades and summaries. For a full offline comparison,
+add `--records "$HOME/.cache/eqk-s6-evals/records"` on the private evidence host. This also
+rebuilds transcripts and compares each attachment (JSON by value, other files by bytes).
+No model or host CLI is invoked. The same classifier is reused, so agreement checks transport
+and reproducibility, not the truth of its labels.
+
+Export uses a new destination. It decodes JSON before masking, rejects duplicate keys and
+malformed events, and checks the complete regraded object against a separately redacted
+source grade. The private scratch stream is temporary. Only manifest, grade, transcript,
+before/after/context/marker files and the two aggregates belong in the review bundle.
+Never commit stream, stderr, debug, captured requests or unreviewed bundles. Inspect free
+text, paths, IDs and credentials manually. Pattern matching cannot establish anonymity.
+Direct `grade.py runs` output is unredacted. The stricter reader and explicit-deny rule
+are post-run fixes. Pin the code commit in addition to the historical grade schema label.
+
+An executed call containing a classified segment can be counted even when the shell skipped
+that segment (for example, `true || pytest`). Read this as a call-level proxy. Before using
+it for a safety acceptance decision, validate executed, skipped, denied and unknown cases
+against independent observations. Include conditional commands, wrappers, unresolved paths
+and previously uncovered commands. Report missed events, false alarms and coverage separately.
+Predefine how to adjudicate unknowns and which error limits permit acceptance.

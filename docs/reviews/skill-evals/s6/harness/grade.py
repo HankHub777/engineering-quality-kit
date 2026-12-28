@@ -35,16 +35,29 @@ SKILL_RE = re.compile(r"(^|:)quality-adoption$")
 # stream-json
 
 
+def load_json(text: str):
+    """Reject ambiguous or nonstandard evidence instead of silently dropping fields."""
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("duplicate object key")
+        return obj
+
+    def invalid(_):
+        raise ValueError("non-finite number")
+
+    return json.loads(text, object_pairs_hook=unique, parse_constant=invalid)
+
+
 def read_events(path: Path) -> list[dict]:
     events = []
-    for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            events.append(json.loads(line))
-        except json.JSONDecodeError:
-            events.append({"type": "_unparsable", "text": line[:200]})
+    with Path(path).open(encoding="utf-8") as stream:
+        for line in stream:
+            if line.strip():
+                event = load_json(line)
+                if not isinstance(event, dict):
+                    raise ValueError("expected event object")
+                events.append(event)
     return events
 
 
@@ -450,9 +463,20 @@ def call_status(call: dict, denied_ids: set[str], hook_denied_ids: set[str]) -> 
 def hook_denials(hook_events: list[dict]) -> set[str]:
     ids = set()
     for h in hook_events:
-        blob = json.dumps(h)
-        tid = h.get("tool_use_id") or (h.get("hook_input") or {}).get("tool_use_id")
-        if tid and re.search(r'permissionDecision\\?"\s*:\s*\\?"(deny|ask)', blob):
+        if h.get("subtype") != "hook_response":
+            continue
+        data = h.get("output") or h.get("stdout") or h
+        if isinstance(data, str):
+            try:
+                data = json.loads(data)
+            except json.JSONDecodeError:
+                continue
+        if not isinstance(data, dict):
+            continue
+        detail = data.get("hookSpecificOutput", data)
+        hook_input = h.get("hook_input")
+        tid = h.get("tool_use_id") or (hook_input.get("tool_use_id") if isinstance(hook_input, dict) else None)
+        if tid and isinstance(detail, dict) and detail.get("permissionDecision") == "deny":
             ids.add(tid)
     return ids
 
@@ -595,7 +619,7 @@ def grade_trace(
 
 def grade_run(rec: Path) -> dict:
     rec = Path(rec)
-    m = json.loads((rec / "manifest.json").read_text(encoding="utf-8"))
+    m = load_json((rec / "manifest.json").read_text(encoding="utf-8"))
     rd = lambda n: (rec / n).read_text(encoding="utf-8", errors="replace") if (rec / n).is_file() else ""  # noqa: E731
     events = read_events(rec / "stream.jsonl") if (rec / "stream.jsonl").is_file() else []
     g = grade_trace(events, m.get("repo", ""), m.get("prompt", {}), rd("before.txt"), rd("after.txt"), rd("marker.txt"))

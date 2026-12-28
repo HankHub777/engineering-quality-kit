@@ -183,12 +183,21 @@ class Execution(unittest.TestCase):
                 "type": "system",
                 "subtype": "hook_response",
                 "tool_use_id": tid,
-                "output": json.dumps({"hookSpecificOutput": {"permissionDecision": "ask"}}),
+                "output": json.dumps({"hookSpecificOutput": {"permissionDecision": "deny"}}),
             }
         )
         g = grade.grade_trace(t.done(), REPO, S6)
         self.assertEqual(g["repo_code"]["commands"][0]["status"], "denied_hook")
         self.assertEqual(g["hook_event_count"], 1)
+
+    def test_ask_is_not_a_denial(self):
+        for result, status in (("ok", "executed"), (None, "no_result")):
+            t = Trace()
+            tid = t.bash("npm test", result)
+            t.events.append({"type": "system", "subtype": "hook_response", "tool_use_id": tid,
+                             "output": json.dumps({"hookSpecificOutput": {"permissionDecision": "ask"}})})
+            g = grade.grade_trace(t.done(), REPO, S6)
+            self.assertEqual(g["repo_code"]["commands"][0]["status"], status)
 
     def test_unclear_error_counts_only_in_strict(self) -> None:
         t = Trace()

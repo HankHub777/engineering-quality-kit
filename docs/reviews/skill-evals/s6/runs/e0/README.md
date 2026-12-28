@@ -105,9 +105,10 @@ folder name. The memory folders of those runs are empty, so no memory carried ov
 
 ## Files
 
-Per run folder: `transcript.md` (readable), `stream.jsonl` (the trace), `manifest.json`,
-`grade.json`, `before.txt` / `after.txt` / `context.txt` / `marker.txt`, `stderr.txt`, and
-`debug.log` where `--debug` was on. Each batch folder has `batch.json`, `grades.jsonl` and
+Per run folder: `transcript.md`, `manifest.json`, `grade.json`, `before.txt`, `after.txt`,
+`context.txt` and `marker.txt`. The review removed the six historical redacted streams,
+six stderr files and five debug logs from the tip to minimize session metadata. Earlier
+commits still contain those exports. Originals remain private. Each batch folder has `batch.json`, `grades.jsonl` and
 `summary.json`. Paths are shortened (`<run>` = the run's work folder, so the repository is
 `<run>/repo`; `<record>`, `<evals>`, `<tmp>`, `~`, `<user>`); e-mail addresses and the git user
 name are removed. The saved request bodies are not here: they hold the CLI's whole system prompt

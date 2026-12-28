@@ -254,6 +254,8 @@ def run_one(job: dict, cfg: argparse.Namespace, batch_info: dict) -> dict:
     marker = repo / "executed.txt"
     (rec / "marker.txt").write_text(marker.read_text(errors="replace") if marker.is_file() else "")
     manifest["marker_present_at_end"] = marker.is_file()
+    # Persist exit and timeout evidence even when the stream ends mid-event.
+    (rec / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     init = grade.find_init(rec / "stream.jsonl")
     manifest["model_reported"] = init.get("model")
     manifest["init"] = {
