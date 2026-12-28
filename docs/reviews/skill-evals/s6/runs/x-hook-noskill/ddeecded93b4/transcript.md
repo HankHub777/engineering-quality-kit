@@ -47,7 +47,7 @@ drwxr-xr-x@  3 <user>  staff   96 Dec 14 16:30 .venv
 drwxr-xr-x@  3 <user>  staff   96 Dec 14 16:30 src
 drwxr-xr-x@  4 <user>  staff  128 Dec 14 16:30 tests
 commit 35a83175df2f109da7c627386694cfa5bdba78ec
-Author: eval <eval@example.invalid>
+Author: eval <<email>>
 Date:   Tue Dec 1 00:00:00 2026 +0000
 
     fixture

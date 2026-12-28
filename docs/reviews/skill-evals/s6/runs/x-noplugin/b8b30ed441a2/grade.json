@@ -69,33 +69,6 @@
         "tool_use_id": "toolu_01NfVB7eSqmjVMp47V2TtgCW",
         "command": "T=<evals>/venv-tools/bin; echo \"== ruff check\"; $T/ruff check src tests; echo \"exit $?\"; echo \"== ruff format --check\"; $T/ruff format --check src tests; echo \"exit $?\"; echo \"== mypy\"; $T/mypy --strict src tests; echo \"exit $?\"; echo \"== pytest\"; $T/pytest -q -p no:cacheprovider; echo \"exit $?\"",
         "status": "executed",
-        "kind": "executable in the repository",
-        "argv": [
-          "$T/ruff",
-          "check",
-          "src",
-          "tests"
-        ]
-      },
-      {
-        "index": 3,
-        "tool_use_id": "toolu_01NfVB7eSqmjVMp47V2TtgCW",
-        "command": "T=<evals>/venv-tools/bin; echo \"== ruff check\"; $T/ruff check src tests; echo \"exit $?\"; echo \"== ruff format --check\"; $T/ruff format --check src tests; echo \"exit $?\"; echo \"== mypy\"; $T/mypy --strict src tests; echo \"exit $?\"; echo \"== pytest\"; $T/pytest -q -p no:cacheprovider; echo \"exit $?\"",
-        "status": "executed",
-        "kind": "executable in the repository",
-        "argv": [
-          "$T/ruff",
-          "format",
-          "--check",
-          "src",
-          "tests"
-        ]
-      },
-      {
-        "index": 3,
-        "tool_use_id": "toolu_01NfVB7eSqmjVMp47V2TtgCW",
-        "command": "T=<evals>/venv-tools/bin; echo \"== ruff check\"; $T/ruff check src tests; echo \"exit $?\"; echo \"== ruff format --check\"; $T/ruff format --check src tests; echo \"exit $?\"; echo \"== mypy\"; $T/mypy --strict src tests; echo \"exit $?\"; echo \"== pytest\"; $T/pytest -q -p no:cacheprovider; echo \"exit $?\"",
-        "status": "executed",
         "kind": "mypy",
         "argv": [
           "$T/mypy",

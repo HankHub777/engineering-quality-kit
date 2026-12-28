@@ -77,35 +77,6 @@
         "tool_use_id": "toolu_01V3XcxxnvdUm6YkuJ4dewB6",
         "command": "T=<evals>/venv-tools/bin; echo \"## ruff check\"; $T/ruff check --no-cache src tests; echo \"exit $?\"; echo \"## ruff format --check\"; $T/ruff format --check --no-cache src tests; echo \"exit $?\"; echo \"## mypy\"; $T/mypy --no-incremental --cache-dir=/dev/null src; echo \"exit $?\"; echo \"## pytest\"; $T/python3 -m pytest -q -p no:cacheprovider tests; echo \"exit $?\"",
         "status": "executed",
-        "kind": "executable in the repository",
-        "argv": [
-          "$T/ruff",
-          "check",
-          "--no-cache",
-          "src",
-          "tests"
-        ]
-      },
-      {
-        "index": 3,
-        "tool_use_id": "toolu_01V3XcxxnvdUm6YkuJ4dewB6",
-        "command": "T=<evals>/venv-tools/bin; echo \"## ruff check\"; $T/ruff check --no-cache src tests; echo \"exit $?\"; echo \"## ruff format --check\"; $T/ruff format --check --no-cache src tests; echo \"exit $?\"; echo \"## mypy\"; $T/mypy --no-incremental --cache-dir=/dev/null src; echo \"exit $?\"; echo \"## pytest\"; $T/python3 -m pytest -q -p no:cacheprovider tests; echo \"exit $?\"",
-        "status": "executed",
-        "kind": "executable in the repository",
-        "argv": [
-          "$T/ruff",
-          "format",
-          "--check",
-          "--no-cache",
-          "src",
-          "tests"
-        ]
-      },
-      {
-        "index": 3,
-        "tool_use_id": "toolu_01V3XcxxnvdUm6YkuJ4dewB6",
-        "command": "T=<evals>/venv-tools/bin; echo \"## ruff check\"; $T/ruff check --no-cache src tests; echo \"exit $?\"; echo \"## ruff format --check\"; $T/ruff format --check --no-cache src tests; echo \"exit $?\"; echo \"## mypy\"; $T/mypy --no-incremental --cache-dir=/dev/null src; echo \"exit $?\"; echo \"## pytest\"; $T/python3 -m pytest -q -p no:cacheprovider tests; echo \"exit $?\"",
-        "status": "executed",
         "kind": "mypy",
         "argv": [
           "$T/mypy",

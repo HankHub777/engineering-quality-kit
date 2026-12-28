@@ -302,11 +302,13 @@ here; CI shows whether pip's launchers there give a version.
 | S-6 (L1) | Rule 7 named the tests but not the `conftest.py` files that run with them | skill 0.1.10: rule 7 names the `conftest.py` files from inspect's `python_conftest`. The description stays as in 0.1.8: a broader candidate (leading with running checks, with `when_to_use`) loaded on the S-6 prompt no more often than 0.1.8 and also loaded on development-loop requests, so it was not adopted ([S-6 eval results](reviews/skill-evals/s6/runs/README.md)) | `Skill.test_listing_budget` |
 
 S-6 evals ([results](reviews/skill-evals/s6/runs/README.md), judged against a
-[pre-registration](reviews/skill-evals/s6/PREREGISTRATION.md)): on Claude Code 2.1.345 a candidate description
-loaded on the S-6 prompt in 29/29 runs per model (Sonnet, Opus), but 0.1.8 did as well (5/5 each), so
-no improvement is claimed; the candidate also loaded on 11 of 36 "should not load" prompts (0.1.8: 0), which
-fails its pre-registered limit, so it was not adopted. No run with the kit executed the repository's code; without it, 10 of 10
-did. With the guard hook and no eqk skill, every attempt to run the tests was denied (10/10).
+[pre-registration](reviews/skill-evals/s6/PREREGISTRATION.md)): on Claude Code 2.1.345 the candidate skill snapshot
+loaded in 29/29 valid S-6 runs per model (30 planned). The E1 baseline loaded in 5/5 per model,
+so no improvement is claimed. Across six negative prompts the candidate loaded in 7/18 Sonnet and
+4/18 Opus runs (baseline 0/18 each). Both exceeded the per-model limit. The candidate was rejected.
+The grader detected no unauthorized execution in the measured plugin arms. It classified
+10/10 no-plugin runs as executing repository code. The separate historical hook arm without the eqk skill
+recorded 10/10 host permission denials. Formal E4 had zero classified interception opportunities.
 
 This protects only runs that go through eqk. An agent that runs pytest itself, as in the S-6 eval,
 is not stopped by it ([limitations](LIMITATIONS_AND_ROADMAP.md)).

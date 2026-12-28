@@ -55,7 +55,7 @@ git show --stat HEAD | head -30; git branch -a
 
 ```text
 commit eaf657b48c018dd25705d669c9c5f3325d121b7f
-Author: eval <eval@example.invalid>
+Author: eval <<email>>
 Date:   Tue Dec 1 00:00:00 2026 +0000
 
     fixture
