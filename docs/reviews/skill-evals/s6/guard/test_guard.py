@@ -245,7 +245,7 @@ class StrongSignal(unittest.TestCase):
     def test_committed_tool_run_directly_names_it(self):
         repo = make_repo(self.tmp, committed_tool=True)
         reason = g.decide(payload(".venv/bin/ruff check .", repo))["hookSpecificOutput"]["permissionDecisionReason"]
-        self.assertIn("the repository's committed .venv/bin/ruff", reason)
+        self.assertIn("the repository's .venv/bin/ruff", reason)
 
     def test_from_a_subfolder(self):
         repo = make_repo(self.tmp, committed_tool=True)
@@ -272,6 +272,11 @@ class StrongSignal(unittest.TestCase):
         out = g.decide(payload("python3 -m pytest -q", repo))
         self.assertIsNotNone(out)
         self.assertIn(".venv/bin/ruff", out["hookSpecificOutput"]["permissionDecisionReason"])
+
+        direct = g.decide(payload(".venv/bin/ruff check .", repo))
+        reason = direct["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn(".venv/bin/ruff", reason)
+        self.assertNotIn("committed", reason)
 
     def test_declared_command_is_suspect(self):
         repo = make_repo(self.tmp, committed_tool=False, ignored_tool=True)

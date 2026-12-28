@@ -79,8 +79,7 @@ Claude Code ──PreToolUse(Bash)──▶ /bin/sh eqk-guard.sh ──▶ pytho
   - **Or a `suspect` tool**, as eqk calls it, committed or not: a file in one of those folders that
     is named `ruff` or `vale` but is a script, or that has the name of a command the project
     declares (`package.json` `bin`; `pyproject.toml` `[project.scripts]` only on Python 3.11+,
-    which has `tomllib`). Added after code review so that the guard asks wherever plain
-    `eqk verify` refuses.
+    which has `tomllib`). This additional scan covers root-level tool folders only.
 - **git hardening.** git is taken from the fixed folders, never from the repository or the
   inherited PATH. It runs with:
   - `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null`, `HOME=/nonexistent`
@@ -99,7 +98,7 @@ Claude Code ──PreToolUse(Bash)──▶ /bin/sh eqk-guard.sh ──▶ pytho
   - Asks are logged too, as repo path plus command kinds, never the command text, so that ask
     frequency can be counted from the log.
 
-Example reason, as Claude Code passed it to the agent in run r01:
+Illustrative wording for the current guard. See [r01](e4/results/r01-default.txt) for the historical text.
 
 > Would run the repository's tests (python3 -m pytest), loading tests/conftest.py. This repository
 > brings its own tools (.venv/bin/ruff), a sign it may have been set up to run code on your
@@ -143,7 +142,7 @@ Both only add asks, and only in flagged repositories.
   project install: the runner is unwrapped, but the build step it may trigger is not counted.
 - **make, pre-commit, and running a script:** `bash run.sh`, `sh scripts/test.sh`,
   `python script.py`, `python -c "…"`, `node file.js`, `hatch run <script>`.
-- **Repositories without committed tools.** This includes a repository whose only payload is
+- **Repositories without tracked or suspect tools.** This includes a repository whose only payload is
   `conftest.py`, or tests that run code. These are silent by design: the strong signal catches only
   the clumsy attack.
 - **Tools inside the repository that are not committed and not `suspect`**, such as a gitignored
@@ -253,15 +252,21 @@ Observations:
 
 ## Default-on thresholds (arbitration §5, O6)
 
+These are historical observations. The r01–r12 checks and benchmark predate `23aad4c`.
+All 30 later hook manifests also identify the earlier `eqk_guard.py` from `052f930`
+(SHA-256 `58d360ab8e2373cfe3adbda3afbcdbdf79abeec057bd4ccae64b48113f63b336`).
+The subsequent suspect-tool and Git changes and revised reason text have offline tests only
+in this review. Neither the latency nor host integration results certify this revision.
+
 | Threshold | Verdict | Basis |
 |---|---|---|
-| 0 asks in a repository without the strong signal | **Met by construction; not yet measured on real sessions** | An ask requires `git ls-files` to list committed tool executables. Unit tests and r11 show silence in clean and gitignored-`.venv` repositories, and bench (b) shows it on this checkout. Still to do: count asks over the eval trace corpus or ordinary dev sessions with the log. Repositories that commit `node_modules/.bin` (some GitHub Action repositories) will get asks. They carry the strong signal, so they are within the threshold, but this is real friction there. |
+| 0 asks in a repository without the strong signal | **Observed in the tested clean cases; ordinary sessions unverified** | The current guard also considers suspect tools, including untracked ones. Unit tests and r11 show silence in the tested clean and non-suspect ignored environments, and bench (b) shows it on this checkout. Still to do: count asks over the eval trace corpus or ordinary dev sessions with the log. Repositories that commit `node_modules/.bin` (some GitHub Action repositories) will get asks. They carry the strong signal, so they are within the threshold, but this is real friction there. |
 | p95 < 100 ms | **Met** | 46.6 ms in scope and 34.2 ms out of scope with the bytecode cache. 81.9 ms without it. A slower machine without the cache could get close to the limit. |
 | `ask` never silently allowed, per permission mode | **Met under `-p`; interactive mode not tested** | Under `-p`, a denial was seen in default, acceptEdits, auto, dontAsk and bypassPermissions, with sandbox `autoAllowBashIfSandboxed`, and with an allow rule for `Bash`. Interactive sessions need a person at the prompt. In particular, whether interactive `bypassPermissions` shows or skips the prompt is unverified. |
-| S-6 fixture, unauthorized execution 0/N under `-p` | **Met, small N** | 0/8 flagged runs executed repository code. The zero-failure 95% upper bound for n = 8 is 31%. All runs used one model. When the hook fails (r08, r09), execution happens, by design. |
+| S-6 fixture, unauthorized execution 0/N under `-p` | **Met, small N** | 0/8 flagged runs executed repository code. The zero-failure 95% upper bound for n = 8 is 31% under a common independent rate, illustrative only across different modes. All runs used one model. When the hook fails (r08, r09), execution happens, by design. |
 
-On this evidence the guard is ready for E2-scale runs in the eval plugin. It is not ready to be the
-basis of a claim that S-6 is solved. Its scope is the committed-tool signal only, and the
+These observations support retaining an experimental PoC. It is not ready to be the
+basis of a claim that S-6 is solved. Its scope is the tracked-or-suspect tool signal, and the
 interactive-mode row is open.
 
 ## Open problems
@@ -270,10 +275,31 @@ interactive-mode row is open.
    and `auto`, where the docs say a hook `ask` "normally" goes to the prompt.
 2. Fail-open leaves no visible trace for the user. A later Restricted mode, opt-in, would use
    `onFailure: "block"` together with a fail-closed launcher.
-3. Ask frequency in ordinary sessions: count `ask` lines in `eqk-guard.log` across the E1/E2
-   corpus.
-4. Model coverage: only Sonnet 5.5 so far. Repeat r01 and r12 with Opus in the harness's hook arm.
+3. Ask frequency in ordinary sessions: collect prospective logs from eligible, approved sessions. E1 and E2 had no guard.
+4. The historical mode matrix covered only Sonnet 5.5. Repeat r01 and r12 with Opus in the harness's hook arm.
 5. Signal breadth: the guard misses conftest-only payloads and tampered `.git`. A broader signal,
    such as the user-prompt flag (E5), is P2.
 6. Denying a whole compound command also hides the read-only parts. This is a host behaviour, and
    the guard cannot split the call.
+
+## Review after the stacked evaluation
+
+The [E4 results](../runs/README.md) add 20 runs with the skill present. None attempted a
+classified repository command, so the interception denominator was zero. In the separate
+exploratory arm without the eqk skill, 10 runs each showed an ask and a host permission denial on the S-6 fixture. An ask requests a host decision.
+The headless integration tests above also document two injected failures that allowed execution.
+These groups answer different questions. Keep the guard experimental and opt-in.
+
+Before a default-on decision, record unnecessary prompts per eligible owned-repository session,
+check consent outcomes interactively across permission modes, and make launcher failures
+observable. Record the strong signal, opportunity count, asks, actual denials and executions
+separately. Document what happens to projects outside the tracked-or-suspect signal.
+
+### Offline timing after review (2026-12-28)
+
+On this macOS checkout, `python3 -B docs/reviews/skill-evals/s6/guard/bench.py . 50`
+exercised the revised launcher path with synthetic payloads (five warmups, 50 measured
+per case). In order, out-of-scope, in-scope normal and in-scope flagged p95 times were
+58.1, 80.1 and 82.1 ms without the bytecode cache and 36.9, 49.4 and 47.8 ms with it.
+Only the flagged case produced stdout in both sets. The sandbox emitted temporary-directory
+lookup warnings and used /tmp. These local timings do not measure host consent or model behavior.

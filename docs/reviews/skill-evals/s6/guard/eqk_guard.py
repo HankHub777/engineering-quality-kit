@@ -539,11 +539,10 @@ def reason_for(hits: list[Hit], root: str, tools: list[str], conftests: list[str
             add(f"{h.label}, which prefers the repository's node_modules/.bin")
         elif h.kind == "repo-exe":
             rel = os.path.relpath(h.path, root) if h.path else h.label
-            committed = any(_norm(rel) == _norm(t) for t in tools)
-            add(f"the repository's {'committed ' if committed else ''}{rel}")
+            add(f"the repository's {rel}")
         elif h.kind.startswith("eqk:"):
             flag = h.kind[4:]
-            what = "the repository's committed tools and its tests" if flag == "--use-repo-tools" \
+            what = "the repository's tools and its tests" if flag == "--use-repo-tools" \
                 else "the repository's tests (with tools from PATH)"
             add(f"eqk verify {flag}, which runs {what}")
     return (
