@@ -331,7 +331,11 @@ eqk itself is unchanged, so the evidence in `poc-evidence/` was not regenerated.
 | Headless run, same fixture without the committed tool | no question |
 
 One run each. Not checked: installing from GitHub, updating an installed plugin, the message in an
-interactive session, and ordinary use.
+interactive session, Linux, Windows beyond the tests skipping there, and ordinary use.
+
+An independent review found four defects, now fixed with tests: a hostile `package.json` turned the
+question into a failure message; an apostrophe in a comment avoided the question; a launcher failure
+showed its message for unrelated commands in folders with names like `ubuntu`; some timeouts showed none.
 
 ## Not verified (honest gaps)
 

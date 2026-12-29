@@ -30,7 +30,7 @@ def summarize(lines: list[str], since: datetime | None = None) -> dict:
     silent: Counter = Counter()
     failures: Counter = Counter()
     days = set()
-    unread = 0
+    unreadable = unread = 0
     for line in lines:
         m = LINE.match(line.rstrip("\n"))
         if not m:
@@ -43,9 +43,14 @@ def summarize(lines: list[str], since: datetime | None = None) -> dict:
         checked = None if m.group(2) else CHECKED.match(m.group(3))
         if checked:
             (asks if checked.group(1) == "ask" else silent)[checked.group(2)] += 1
+        elif m.group(3).startswith("unreadable command"):  # if it mattered, an ask line follows
+            unreadable += 1
         elif not m.group(3).startswith("dropped PATH entry"):  # that one still checks the command
             failures[m.group(3)] += 1
-    return {"days": sorted(days), "asks": asks, "silent": silent, "failures": failures, "unread": unread}
+    return {
+        "days": sorted(days), "asks": asks, "silent": silent, "failures": failures,
+        "unreadable": unreadable, "unread": unread,
+    }
 
 
 def render(s: dict) -> str:
@@ -58,6 +63,7 @@ def render(s: dict) -> str:
         f"  no question: {silent}",
         f"  asked:       {asks}",
         f"Not checked because the guard failed: {failures}",
+        f"Commands it could not split into words (asks only where a repository brings tools): {s['unreadable']}",
     ]
     if s["asks"]:
         out += ["", "Repositories where it asked. One you trust and work in is an unnecessary question:"]
@@ -69,10 +75,17 @@ def render(s: dict) -> str:
     return "\n".join(out)
 
 
+def _days(text: str) -> int:
+    n = int(text)
+    if not 1 <= n <= 3650:
+        raise argparse.ArgumentTypeError("must be from 1 to 3650")
+    return n
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Summarize eqk-guard's log.")
     ap.add_argument("--log", default=default_log(), help="log file (default: the installed plugin's)")
-    ap.add_argument("--days", type=int, help="only the last N days")
+    ap.add_argument("--days", type=_days, help="only the last N days")
     args = ap.parse_args(argv)
     try:
         with open(args.log, encoding="utf-8", errors="replace") as fh:

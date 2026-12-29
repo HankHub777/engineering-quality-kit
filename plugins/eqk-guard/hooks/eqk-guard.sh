@@ -33,11 +33,14 @@ input=$(/bin/cat)   # the hook's JSON, passed on to the guard below
 
 # fail LOG WHY: end without a decision. WHY goes into JSON as it is: fixed text only, no quotes.
 # The patterns are eqk_guard.py's MENTIONS; anything else fails quietly, with only the log line.
+# Only the text from "command": on counts: the folder names before it say nothing about the command.
 fail() {
     log "$1"
-    case "$input" in
+    said=${input#*\"command\":}
+    lower=$(printf '%s' "$said" | /usr/bin/tr 'A-Z' 'a-z' 2>/dev/null)
+    case "${lower:-$said}" in
     *pytest*|*py.test*|*unittest*|*tox*|*nox*|*mypy*|*eslint*|*markdownlint*|*jest*|*vitest*|*mocha*|\
-    *npx*|*npm*|*yarn*|*bun*|*eqk*|*venv*|*node_modules*)
+    *npx*|*npm*|*yarn*|*bunx*|*"bun run"*|*"bun test"*|*"bun exec"*|*"bun x"*|*eqk*|*venv*|*node_modules*)
         printf '{"systemMessage": "eqk-guard did not check this command: %s. Claude Code'\''s normal permissions apply, so it may run without a question. Details are in eqk-guard.log in the plugin'\''s data folder."}\n' "$2"
         ;;
     esac

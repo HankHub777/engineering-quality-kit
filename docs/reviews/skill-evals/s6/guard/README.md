@@ -95,15 +95,19 @@ Claude Code ──PreToolUse(Bash)──▶ /bin/sh eqk-guard.sh ──▶ pytho
 - **Decision.** It answers `ask` only when a segment is in scope **and** its repository has the
   strong signal. Otherwise it prints nothing. It never answers `deny` or `allow`. It has no consent
   cache and no PostToolUse hook.
-- **Fail-open.** Any exception, a 5 s watchdog (`SIGALRM`), a git failure or timeout, bad JSON, or
-  unbalanced quotes all end the same way: exit 0, no output, and one line in
-  `${CLAUDE_PLUGIN_DATA}/eqk-guard.log`.
+- **Fail-open.** Any exception, a 5 s watchdog (`SIGALRM`), a git failure or timeout, or bad JSON all
+  end the same way: exit 0, no decision, and one line in `${CLAUDE_PLUGIN_DATA}/eqk-guard.log`.
   - Asks are logged too, and in-scope commands that needed no ask, as repo path plus command kinds,
     never the command text. `plugins/eqk-guard/usage.py` counts them.
 - **The user hears of a failure** (added 2026-12-29). When the command mentions something the guard
   checks, or was already classified, the output is a `systemMessage` with no decision. The launcher
-  does the same for its own failures, by looking for the same words in the hook's input. A command
-  the guard cannot split (often an apostrophe in a heredoc) is reported only in a flagged repository.
+  does the same for its own failures, by looking for the same words in the hook's input from the
+  command on.
+- **A command it cannot split** (an apostrophe in a comment or a heredoc) gets an `ask`, not a message,
+  when it mentions a checked tool and the current folder, or one it changes to, is in a flagged repository
+  (added after review, 2026-12-29). Before, such a command ran without a question.
+- **Committed tools settle the question** (same review). Before, a repository could replace the question
+  with a failure by also committing a `package.json` too deep to parse.
 
 Illustrative wording for the current guard. See [r01](e4/results/r01-default.txt) for the historical text.
 

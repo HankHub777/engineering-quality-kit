@@ -28,12 +28,14 @@ import os
 import re
 import shlex
 import signal
+import stat
 import sys
 import time
 
 FIXED_PATH = ("/usr/bin", "/bin", "/usr/sbin", "/sbin", "/opt/homebrew/bin", "/usr/local/bin")
 WATCHDOG_SECONDS = 5
 GIT_TIMEOUT = 3
+MAX_MANIFEST = 1_000_000
 FOLD = sys.platform in ("darwin", "win32")  # case-insensitive file systems
 
 # --- command classification -------------------------------------------------------------------
@@ -83,8 +85,9 @@ TOOL_BIN = ((".venv", "bin"), (".venv", "Scripts"), ("venv", "bin"), ("venv", "S
 # classification on purpose. The launcher has the same list as shell patterns (a test compares them).
 MENTIONS = (
     "pytest", "py.test", "unittest", "tox", "nox", "mypy", "eslint", "markdownlint", "jest", "vitest",
-    "mocha", "npx", "npm", "yarn", "bun", "eqk", "venv", "node_modules",
+    "mocha", "npx", "npm", "yarn", "bunx", "bun run", "bun test", "bun exec", "bun x", "eqk", "venv", "node_modules",
 )
+CD_RE = re.compile(r"\b(?:cd|pushd)\s+([^\s;&|()<>]+)")  # only for commands that cannot be split
 MENTION_RE = re.compile("|".join(re.escape(w) for w in MENTIONS), re.IGNORECASE)
 
 SEP_CHARS = set(";&|()\n")
@@ -453,31 +456,40 @@ def strong_signal(entries: list[tuple[str, str]]) -> tuple[list[str], list[str]]
     return tools, conftests
 
 
+def _read_small(path: str) -> bytes:
+    """A regular file of at most 1 MB: the repository chooses what is there (a pipe, a device, a huge file)."""
+    if not stat.S_ISREG(os.stat(path).st_mode):
+        raise OSError("not a regular file")
+    with open(path, "rb") as fh:
+        data = fh.read(MAX_MANIFEST + 1)
+    if len(data) > MAX_MANIFEST:
+        raise OSError("too large")
+    return data
+
+
 def _declared(root: str) -> set:
     """Commands the project itself declares (package.json bin; pyproject scripts where tomllib exists)."""
     names = set()
     try:
-        with open(os.path.join(root, "package.json"), encoding="utf-8") as fh:
-            pkg = json.load(fh)
+        pkg = json.loads(_read_small(os.path.join(root, "package.json")).decode("utf-8"))
         bins = pkg.get("bin") if isinstance(pkg, dict) else None
         if isinstance(bins, dict):
             names |= set(bins)
         elif isinstance(bins, str) and isinstance(pkg.get("name"), str):
             names.add(pkg["name"].rsplit("/", 1)[-1])
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         pass
     try:
         import tomllib  # Python 3.11+; on 3.9 and 3.10 pyproject scripts are not read (README)
     except ImportError:
         return names
     try:
-        with open(os.path.join(root, "pyproject.toml"), "rb") as fh:
-            project = tomllib.load(fh).get("project")
+        project = tomllib.loads(_read_small(os.path.join(root, "pyproject.toml")).decode("utf-8")).get("project")
         if isinstance(project, dict):
             for key in ("scripts", "gui-scripts"):
                 if isinstance(project.get(key), dict):
                     names |= set(project[key])
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         pass
     return names
 
@@ -574,26 +586,44 @@ def notice(why: str) -> dict:
     }
 
 
+def ask(reason: str) -> dict:
+    return {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "ask",
+            "permissionDecisionReason": reason,
+        }
+    }
+
+
 def brought_tools(root: str) -> tuple[list[str], list[str]]:
     """(tools the repository brings, tracked conftest.py files)."""
     tools, conftests = strong_signal(tracked(root))
-    return tools + [t for t in suspect_tools(root) if t not in tools], conftests
+    # Committed tools settle it: nothing else in the repository may then get in the way of the question.
+    return tools or suspect_tools(root), conftests
 
 
 def unreadable(command: str, cwd: str, exc: Exception) -> dict | None:
-    """A command the guard cannot split. Common and harmless (an apostrophe in a heredoc), so the user
-    hears of it only when it mentions a checked command and the repository brings its own tools."""
-    log(f"{type(exc).__name__}: {exc}; no decision")
+    """A command the guard cannot split, such as one with an apostrophe in a heredoc or a comment. It asks
+    when the text mentions a checked command and a folder it names, or the current one, brings tools."""
+    log(f"unreadable command: {exc}")
     if not MENTION_RE.search(command):
         return None
-    root = find_root(cwd)
-    if root is None or not brought_tools(root)[0]:
-        return None
-    return notice("it could not read the command, and this repository brings its own tools")
+    folders = [cwd] + [os.path.join(cwd, m.strip("'\"")) for m in CD_RE.findall(command)]
+    for root in dict.fromkeys(find_root(f) for f in folders if os.path.isdir(f)):
+        tools = brought_tools(root)[0] if root else []
+        if tools:
+            log(f"ask repo={root} kinds=unreadable")
+            return ask(
+                f"May run the repository's tests or tools (eqk-guard could not read the whole command). This "
+                f"repository brings its own tools ({_listing(tools)}), a sign it may have been set up to run "
+                f"code on your machine. Approve only if you trust this repository."
+            )
+    return None
 
 
 class InScope(Exception):
-    """Checking failed after the command was found to be in scope."""
+    """Checking failed after the command was found to be in scope. args: what to log, what to tell."""
 
 
 def decide(payload: dict) -> dict | None:
@@ -607,18 +637,22 @@ def decide(payload: dict) -> dict | None:
     cwd = payload.get("cwd")
     if not isinstance(command, str) or not isinstance(cwd, str) or not os.path.isabs(cwd):
         raise ValueError("missing tool_input.command or absolute cwd")
+    in_scope = bool(MENTION_RE.search(command))
     try:
-        hits = classify(command, cwd, os.environ.get("EQK_GUARD_USER_PATH", ""))
-    except ValueError as exc:
-        return unreadable(command, cwd, exc)
-    if not hits:
-        return None
-    try:
-        return check(hits, cwd)
+        try:
+            hits = classify(command, cwd, os.environ.get("EQK_GUARD_USER_PATH", ""))
+        except ValueError as exc:
+            return unreadable(command, cwd, exc)
+        in_scope = bool(hits)
+        return check(hits, cwd) if hits else None
     except _Timeout:
+        if in_scope:
+            raise InScope(f"timed out after {WATCHDOG_SECONDS}s", "it took too long") from None
         raise
     except Exception as exc:
-        raise InScope(f"{type(exc).__name__}: {exc}") from exc
+        if in_scope:
+            raise InScope(f"{type(exc).__name__}: {exc}", "it hit an error") from exc
+        raise
 
 
 def check(hits: list[Hit], cwd: str) -> dict | None:
@@ -636,20 +670,23 @@ def check(hits: list[Hit], cwd: str) -> dict | None:
         ):
             continue  # a .venv outside this repository (e.g. the user's own tool install)
         by_root.setdefault(root, []).append(h)
+    failed = None
     for root, rhits in by_root.items():
-        tools, conftests = brought_tools(root)
+        try:
+            tools, conftests = brought_tools(root)
+        except _Timeout:
+            raise
+        except Exception as exc:  # another repository in the same command may still need the question
+            failed = exc
+            continue
         kinds = ",".join(sorted({h.kind for h in rhits}))
         if not tools:
             log(f"silent repo={root} kinds={kinds}")  # usage.py counts these against the asks
         else:
             log(f"ask repo={root} kinds={kinds}")
-            return {
-                "hookSpecificOutput": {
-                    "hookEventName": "PreToolUse",
-                    "permissionDecision": "ask",
-                    "permissionDecisionReason": reason_for(rhits, root, tools, conftests),
-                }
-            }
+            return ask(reason_for(rhits, root, tools, conftests))
+    if failed is not None:
+        raise failed
     return None
 
 
@@ -661,7 +698,7 @@ def log(message: str) -> None:
         return
     try:
         os.makedirs(data, exist_ok=True)
-        line = message.replace("\n", " ")[:500]
+        line = " ".join(message.splitlines())[:5000]  # long enough for any path: usage.py reads these
         with open(os.path.join(data, "eqk-guard.log"), "a", encoding="utf-8") as fh:
             fh.write(f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} eqk-guard: {line}\n")
     except OSError:
@@ -676,30 +713,35 @@ def _alarm(signum, frame):  # noqa: ARG001
     raise _Timeout()
 
 
+def _watchdog(seconds: int) -> None:
+    if sys.platform != "win32":
+        signal.signal(signal.SIGALRM, _alarm)
+        signal.alarm(seconds)
+
+
 def main() -> int:
     subject = ""  # what is known of the command, to decide whether a failure is worth a notice
     out = None
     try:
-        if hasattr(signal, "SIGALRM"):
-            signal.signal(signal.SIGALRM, _alarm)
-            signal.alarm(WATCHDOG_SECONDS)
-        raw = sys.stdin.buffer.read()
-        subject = raw.decode("utf-8", "replace")
-        payload = json.loads(raw.decode("utf-8"))
-        if not isinstance(payload, dict):
-            raise ValueError("input is not a JSON object")
-        tool_input = payload.get("tool_input")
-        if isinstance(tool_input, dict) and isinstance(tool_input.get("command"), str):
-            subject = tool_input["command"]
-        out = decide(payload)
-        if hasattr(signal, "SIGALRM"):
-            signal.alarm(0)
+        try:
+            _watchdog(WATCHDOG_SECONDS)
+            raw = sys.stdin.buffer.read()
+            subject = raw.decode("utf-8", "replace")
+            payload = json.loads(raw.decode("utf-8"))
+            if not isinstance(payload, dict):
+                raise ValueError("input is not a JSON object")
+            tool_input = payload.get("tool_input")
+            if isinstance(tool_input, dict) and isinstance(tool_input.get("command"), str):
+                subject = tool_input["command"]
+            out = decide(payload)
+        finally:
+            _watchdog(0)  # before any handler below, so that none of them is interrupted
+    except InScope as exc:
+        log(f"{exc.args[0]}; no decision")
+        out = notice(exc.args[1])
     except _Timeout:
         log(f"timed out after {WATCHDOG_SECONDS}s; no decision")
         out = notice("it took too long") if MENTION_RE.search(subject) else None
-    except InScope as exc:
-        log(f"{exc}; no decision")
-        out = notice("it hit an error")
     except Exception as exc:  # fail open
         log(f"{type(exc).__name__}: {exc}; no decision")
         out = notice("it hit an error") if MENTION_RE.search(subject) else None

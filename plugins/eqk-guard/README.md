@@ -32,6 +32,7 @@ It is separate from the `eqk` plugin (the skill), and neither needs the other.
 | Situation | What happens |
 |---|---|
 | The repository commits files under `.venv/bin`, `venv/bin` or `node_modules/.bin`, or has a "ruff" there that is only a script, and Claude is about to run pytest, npm test, mypy and the like | A question with the reason. No stops the command, Yes runs it. With `claude -p` nobody can answer, so the command is refused |
+| The same kind of repository, and the guard cannot read the whole command (an apostrophe in a comment or a heredoc) but it mentions a checked tool | A question too, which can be unnecessary |
 | Any other repository | Nothing |
 | The guard fails on a command it should have checked | A message: "eqk-guard did not check this command: …". The command goes on under Claude Code's normal permissions |
 
@@ -44,13 +45,14 @@ It is separate from the `eqk` plugin (the skill), and neither needs the other.
 - Failures it cannot tell you about: when Claude Code cannot start the hook or stops it after 10 seconds, any
   message comes from Claude Code itself. When the guard cannot start Python, it recognizes commands by their
   name only, so `ruff` from an activated `.venv` gets no message, only a line in the log.
+- Linux is supported by design (POSIX sh, Python 3.9+), but the automated tests run on macOS only.
 
 The [design notes and test results](../../docs/reviews/skill-evals/s6/guard/README.md) have the full scope.
 
 ## Is it asking too often?
 
-The hook writes one line per checked command to a log in its data folder, on your machine only: the repository
-path and the kind of command, never the command itself. From a clone of this repository:
+The hook writes a line to a log in its data folder, on your machine only, for each repository in which it checks
+a command, and for each failure: the repository path and the kind of command, never the command itself. From a clone of this repository:
 
 ```bash
 python3 plugins/eqk-guard/usage.py --days 14

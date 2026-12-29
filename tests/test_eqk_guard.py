@@ -35,7 +35,7 @@ def setUpModule():
 
 
 LAUNCHER = os.path.join(HERE, "eqk-guard.sh")
-GIT = g.find_git()
+GIT = g.find_git() or ""
 CWD = "/tmp/some/repo"
 
 
@@ -260,7 +260,7 @@ def payload(command: str, cwd: str, tool: str = "Bash") -> dict:
     }
 
 
-@unittest.skipIf(GIT is None, "no git on the fixed PATH")
+@unittest.skipIf(not GIT, "no git on the fixed PATH")
 class StrongSignal(unittest.TestCase):
     def setUp(self):
         self.tmp = os.path.realpath(tempfile.mkdtemp())
@@ -435,16 +435,75 @@ class FailOpen(unittest.TestCase):
             rc, out = run_main(json.dumps(payload("ruff check .", self.data)).encode(), self.env)
         self.assert_notice(rc, out)
 
-    def test_unreadable_command_is_told_only_where_tools_are_brought(self):
-        command = "cat <<EOF\ndon't\nEOF\npytest -q"
-        for flagged in (True, False):
-            with self.subTest(flagged=flagged), tempfile.TemporaryDirectory() as tmp:
-                repo = make_repo(os.path.realpath(tmp), committed_tool=flagged)
-                rc, out = run_main(json.dumps(payload(command, repo)).encode(), self.env)
-                if flagged:
-                    self.assert_notice(rc, out)
-                    rc, out = run_main(json.dumps(payload("echo don't", repo)).encode(), self.env)
-                self.assertEqual((rc, out), (0, ""))
+    def test_timeout_after_classification_is_told_whatever_the_name(self):
+        hit = g.Hit("repo-exe", "ruff", self.data, None)
+        with (
+            mock.patch.object(g, "classify", return_value=[hit]),
+            mock.patch.object(g, "check", side_effect=g._Timeout()),
+        ):
+            rc, out = run_main(json.dumps(payload("ruff check .", self.data)).encode(), self.env)
+        self.assert_notice(rc, out)
+        self.assertIn("timed out", self.log())
+
+    def test_alarm_is_off_while_a_failure_is_handled(self):
+        def slow_log(message):
+            self.assertEqual(g.signal.alarm(0), 0)
+
+        with (
+            mock.patch.object(g, "decide", side_effect=RuntimeError("boom")),
+            mock.patch.object(g, "log", side_effect=slow_log) as log,
+        ):
+            self.assert_notice(*run_main(json.dumps(payload("pytest", "/tmp")).encode(), self.env))
+        log.assert_called_once()
+
+    def test_unreadable_command_asks_only_where_tools_are_brought(self):
+        commands = ["cat <<EOF\ndon't\nEOF\npytest -q", "# let's run the tests\npytest -q"]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = os.path.realpath(tmp)
+            repos = {}
+            for name in ("flag", "plain"):
+                os.makedirs(os.path.join(tmp, name))
+                repos[name] = make_repo(os.path.join(tmp, name), committed_tool=name == "flag")
+            cases = [(c, repos["flag"], True) for c in commands]
+            cases += [(c, repos["plain"], False) for c in commands]
+            cases += [("cd flag/repo && " + commands[0], tmp, True), ("cd plain/repo && " + commands[0], tmp, False)]
+            cases += [("echo don't", repos["flag"], False)]
+            for command, cwd, asked in cases:
+                with self.subTest(command=command, cwd=cwd):
+                    rc, out = run_main(json.dumps(payload(command, cwd)).encode(), self.env)
+                    self.assertEqual(rc, 0)
+                    if asked:
+                        self.assertEqual(json.loads(out)["hookSpecificOutput"]["permissionDecision"], "ask")
+                    else:
+                        self.assertEqual(out, "")
+
+    def test_a_repository_cannot_break_the_question(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(os.path.realpath(tmp), committed_tool=True)
+            manifest = os.path.join(repo, "package.json")
+            with open(manifest, "w") as fh:
+                fh.write("[" * 200000)
+            for command in ("pytest", "cd /; cd " + repo + " && pytest"):
+                out = g.decide(payload(command, repo))
+                self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "ask")
+            self.assertEqual(g._declared(repo), set())
+            os.unlink(manifest)
+            os.mkfifo(manifest)  # reading it would block for ever
+            self.assertEqual(g._declared(repo), set())
+            os.unlink(manifest)
+            with open(manifest, "w") as fh:
+                fh.write(" " * g.MAX_MANIFEST + "{}")
+            self.assertRaises(OSError, g._read_small, manifest)
+
+    def test_a_broken_repository_does_not_hide_a_flagged_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(os.path.realpath(tmp), committed_tool=True)
+            broken = os.path.join(os.path.realpath(tmp), "broken")
+            os.makedirs(os.path.join(broken, ".git"))
+            out = g.decide(payload(f"cd {broken} && pytest; cd {repo} && pytest", tmp))
+            self.assertEqual(out["hookSpecificOutput"]["permissionDecision"], "ask")
+            rc, text = run_main(json.dumps(payload(f"cd {broken} && pytest", tmp)).encode(), self.env)
+            self.assert_notice(rc, text)
 
     def test_malformed_inputs(self):
         bad = [
@@ -498,7 +557,7 @@ class FailOpen(unittest.TestCase):
 FAKE_PY = "#!/bin/sh\necho planted-python >> '{marker}'\nexit 0\n"
 
 
-@unittest.skipIf(GIT is None or not os.path.exists("/bin/sh"), "needs git and /bin/sh")
+@unittest.skipIf(not GIT or not os.path.exists("/bin/sh"), "needs git and /bin/sh")
 class Launcher(unittest.TestCase):
     """The launcher, run the way Claude Code runs it (exec form: /bin/sh eqk-guard.sh)."""
 
@@ -554,16 +613,19 @@ class Launcher(unittest.TestCase):
     def test_launcher_mentions_match_the_guards(self):
         with open(LAUNCHER) as fh:
             text = fh.read()
-        block = text[text.index('case "$input" in') : text.index("printf '{")]
-        self.assertEqual(set(re.findall(r"\*([\w.]+)\*", block)), set(g.MENTIONS))
-        known = set(g.DIRECT) | set(g.PY_MODULES) | {"npm", "yarn", "pnpm", "bun", "eqk", ".venv/", "node_modules/"}
+        block = text[text.index('case "${lower:-$said}" in') : text.index("printf '{")]
+        self.assertEqual(set(re.findall(r'\*"?([\w. ]+)"?\*', block)), set(g.MENTIONS))
+        known = set(g.DIRECT) | set(g.PY_MODULES) | {"npm", "yarn", "pnpm", "bun run", "eqk", ".venv/", "node_modules/"}
         self.assertEqual([w for w in sorted(known) if not g.MENTION_RE.search(w)], [])
 
     def test_failure_on_an_unrelated_command_is_quiet(self):
         empty = os.path.join(self.tmp, "none")
         os.makedirs(empty)
-        res = self.run_launcher(LAUNCHER, b'{"tool_input": {"command": "ls"}}', fixed_path=empty)
+        quiet = payload("bundle list; ls", "/home/ubuntu/eqk/node_modules/npm")
+        quiet["transcript_path"] = "/home/ubuntu/venv/pytest.jsonl"
+        res = self.run_launcher(LAUNCHER, json.dumps(quiet).encode(), fixed_path=empty)
         self.assertEqual((res.returncode, res.stdout), (0, b""))
+        self.assert_notice(self.run_launcher(LAUNCHER, json.dumps(payload("PyTest", "/")).encode(), fixed_path=empty))
         self.assertIn("no python3", self.log())
 
     def test_planted_python_first_on_path_is_not_used(self):
@@ -645,6 +707,7 @@ class Usage(unittest.TestCase):
                 for command in ("pytest -q", "ls"):
                     run_main(json.dumps(payload(command, repo)).encode(), env)
             run_main(b"not json", env)
+            run_main(json.dumps(payload("echo don't", tmp)).encode(), env)
             with open(os.path.join(tmp, "data", "eqk-guard.log")) as fh:
                 lines = fh.readlines()
             s = usage.summarize(lines)
@@ -661,6 +724,18 @@ class Usage(unittest.TestCase):
         ]
         s = usage.summarize(lines, usage.datetime(2026, 1, 15, tzinfo=usage.timezone.utc))
         self.assertEqual((sum(s["asks"].values()), sum(s["failures"].values())), (0, 1))
+
+    def test_long_and_odd_paths_stay_one_line(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"CLAUDE_PLUGIN_DATA": tmp}):
+            g.log(f"ask repo=/{'x' * 900}/a\rb kinds=tests")
+            with open(os.path.join(tmp, "eqk-guard.log")) as fh:
+                s = usage.summarize(fh.readlines())
+        self.assertEqual((sum(s["asks"].values()), sum(s["failures"].values()), s["unread"]), (1, 0, 0))
+
+    def test_days_range(self):
+        for days in ("0", "-1", "99999999", "x"):
+            with self.subTest(days=days), mock.patch.object(sys, "stderr", io.StringIO()):
+                self.assertRaises(SystemExit, usage.main, ["--days", days])
 
     def test_no_log(self):
         with mock.patch.object(sys, "stderr", io.StringIO()) as err:
