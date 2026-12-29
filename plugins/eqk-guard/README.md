@@ -44,7 +44,8 @@ It is separate from the `eqk` plugin (the skill), and neither needs the other.
 - A repository received with a prepared `.git` folder, which can hide the sign the guard looks for.
 - Failures it cannot tell you about: when Claude Code cannot start the hook or stops it after 10 seconds, any
   message comes from Claude Code itself. When the guard cannot start Python, it recognizes commands by their
-  name only, so `ruff` from an activated `.venv` gets no message, only a line in the log.
+  name only, so `ruff` from an activated `.venv` gets no message, only a line in the log. The same goes for a
+  command the guard cannot read: `ruff` from an activated `.venv` then gets no question.
 - Linux is supported by design (POSIX sh, Python 3.9+), but the automated tests run on macOS only.
 
 The [design notes and test results](../../docs/reviews/skill-evals/s6/guard/README.md) have the full scope.

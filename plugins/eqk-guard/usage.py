@@ -30,7 +30,7 @@ def summarize(lines: list[str], since: datetime | None = None) -> dict:
     silent: Counter = Counter()
     failures: Counter = Counter()
     days = set()
-    unreadable = unread = 0
+    unreadable = unread = unread_asks = 0
     for line in lines:
         m = LINE.match(line.rstrip("\n"))
         if not m:
@@ -42,6 +42,7 @@ def summarize(lines: list[str], since: datetime | None = None) -> dict:
         days.add(m.group(1)[:10])
         checked = None if m.group(2) else CHECKED.match(m.group(3))
         if checked:
+            unread_asks += line.rstrip().endswith("kinds=unreadable")
             (asks if checked.group(1) == "ask" else silent)[checked.group(2)] += 1
         elif m.group(3).startswith("unreadable command"):  # if it mattered, an ask line follows
             unreadable += 1
@@ -49,7 +50,7 @@ def summarize(lines: list[str], since: datetime | None = None) -> dict:
             failures[m.group(3)] += 1
     return {
         "days": sorted(days), "asks": asks, "silent": silent, "failures": failures,
-        "unreadable": unreadable, "unread": unread,
+        "unreadable": unreadable, "unreadable_asks": unread_asks, "unread": unread,
     }
 
 
@@ -63,7 +64,7 @@ def render(s: dict) -> str:
         f"  no question: {silent}",
         f"  asked:       {asks}",
         f"Not checked because the guard failed: {failures}",
-        f"Commands it could not split into words (asks only where a repository brings tools): {s['unreadable']}",
+        f"Commands it could not split into words: {s['unreadable']}, of which it asked about {s['unreadable_asks']}",
     ]
     if s["asks"]:
         out += ["", "Repositories where it asked. One you trust and work in is an unnecessary question:"]

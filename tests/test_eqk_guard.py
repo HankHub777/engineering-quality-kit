@@ -468,6 +468,17 @@ class FailOpen(unittest.TestCase):
             cases += [(c, repos["plain"], False) for c in commands]
             cases += [("cd flag/repo && " + commands[0], tmp, True), ("cd plain/repo && " + commands[0], tmp, False)]
             cases += [("echo don't", repos["flag"], False)]
+            os.makedirs(os.path.join(tmp, "broken", ".git"))
+            cases += [
+                (f"# let's test\n{cd} && pytest", cwd, True)
+                for cd, cwd in (
+                    ("cd flag && cd repo", tmp),
+                    ('cd "flag/repo"', tmp),
+                    (f"cd {repos['flag']}", os.path.join(tmp, "broken")),
+                    ("cd ~/repo", tmp),
+                )
+            ]
+            self.env["HOME"] = os.path.join(tmp, "flag")
             for command, cwd, asked in cases:
                 with self.subTest(command=command, cwd=cwd):
                     rc, out = run_main(json.dumps(payload(command, cwd)).encode(), self.env)
@@ -614,7 +625,7 @@ class Launcher(unittest.TestCase):
         with open(LAUNCHER) as fh:
             text = fh.read()
         block = text[text.index('case "${lower:-$said}" in') : text.index("printf '{")]
-        self.assertEqual(set(re.findall(r'\*"?([\w. ]+)"?\*', block)), set(g.MENTIONS))
+        self.assertEqual(set(re.findall(r'\*"?([\w. -]+)"?\*', block)), set(g.MENTIONS))
         known = set(g.DIRECT) | set(g.PY_MODULES) | {"npm", "yarn", "pnpm", "bun run", "eqk", ".venv/", "node_modules/"}
         self.assertEqual([w for w in sorted(known) if not g.MENTION_RE.search(w)], [])
 

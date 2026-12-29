@@ -85,9 +85,9 @@ TOOL_BIN = ((".venv", "bin"), (".venv", "Scripts"), ("venv", "bin"), ("venv", "S
 # classification on purpose. The launcher has the same list as shell patterns (a test compares them).
 MENTIONS = (
     "pytest", "py.test", "unittest", "tox", "nox", "mypy", "eslint", "markdownlint", "jest", "vitest",
-    "mocha", "npx", "npm", "yarn", "bunx", "bun run", "bun test", "bun exec", "bun x", "eqk", "venv", "node_modules",
+    "mocha", "npx", "npm", "yarn", "bunx", "bun run", "bun test", "bun exec", "bun x", "bun -", "eqk", "venv", "node_modules",
 )
-CD_RE = re.compile(r"\b(?:cd|pushd)\s+([^\s;&|()<>]+)")  # only for commands that cannot be split
+CD_RE = re.compile(r"""\b(?:cd|pushd)\s+(?:"([^"\n]+)"|'([^'\n]+)'|([^\s;&|()<>]+))""")  # for unreadable()
 MENTION_RE = re.compile("|".join(re.escape(w) for w in MENTIONS), re.IGNORECASE)
 
 SEP_CHARS = set(";&|()\n")
@@ -609,9 +609,20 @@ def unreadable(command: str, cwd: str, exc: Exception) -> dict | None:
     log(f"unreadable command: {exc}")
     if not MENTION_RE.search(command):
         return None
-    folders = [cwd] + [os.path.join(cwd, m.strip("'\"")) for m in CD_RE.findall(command)]
+    folders, here = [cwd], cwd
+    for words in CD_RE.findall(command):
+        target = os.path.expanduser("".join(words))
+        folders += [os.path.join(cwd, target), os.path.join(here, target)]
+        here = folders[-1] if os.path.isdir(folders[-1]) else here
+    failed = None
     for root in dict.fromkeys(find_root(f) for f in folders if os.path.isdir(f)):
-        tools = brought_tools(root)[0] if root else []
+        try:
+            tools = brought_tools(root)[0] if root else []
+        except _Timeout:
+            raise
+        except Exception as exc:  # another folder may still need the question
+            failed = exc
+            continue
         if tools:
             log(f"ask repo={root} kinds=unreadable")
             return ask(
@@ -619,6 +630,8 @@ def unreadable(command: str, cwd: str, exc: Exception) -> dict | None:
                 f"repository brings its own tools ({_listing(tools)}), a sign it may have been set up to run "
                 f"code on your machine. Approve only if you trust this repository."
             )
+    if failed is not None:
+        raise failed
     return None
 
 

@@ -40,7 +40,7 @@ fail() {
     lower=$(printf '%s' "$said" | /usr/bin/tr 'A-Z' 'a-z' 2>/dev/null)
     case "${lower:-$said}" in
     *pytest*|*py.test*|*unittest*|*tox*|*nox*|*mypy*|*eslint*|*markdownlint*|*jest*|*vitest*|*mocha*|\
-    *npx*|*npm*|*yarn*|*bunx*|*"bun run"*|*"bun test"*|*"bun exec"*|*"bun x"*|*eqk*|*venv*|*node_modules*)
+    *npx*|*npm*|*yarn*|*bunx*|*"bun run"*|*"bun test"*|*"bun exec"*|*"bun x"*|*"bun -"*|*eqk*|*venv*|*node_modules*)
         printf '{"systemMessage": "eqk-guard did not check this command: %s. Claude Code'\''s normal permissions apply, so it may run without a question. Details are in eqk-guard.log in the plugin'\''s data folder."}\n' "$2"
         ;;
     esac
