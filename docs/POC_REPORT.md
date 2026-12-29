@@ -1,12 +1,12 @@
 # P0 PoC report
 
-Run: 2026-12-08 (after `revert` with links and forged records, eqk 0.1.1; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
+Run: 2026-12-14 (eqk 0.3.0; first run 2026-11-09), macOS arm64, Python 3.12.10, ruff 0.17.4, pytest 9.2.0, mypy 2.4.1,
 tsc 5.9.3, Node 24.16.0, markdownlint-cli2 0.24.0. Full environment:
 [poc-evidence/environment.txt](poc-evidence/environment.txt).
 
 Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 
-**Result: 125 tests, 120 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
+**Result: 169 tests, 164 passed, 5 skipped** ([test-run.txt](poc-evidence/test-run.txt)). The
 5 skips are the "needs Windows …" tests; they run on the Windows CI jobs.
 
 ## Acceptance criteria
@@ -21,7 +21,7 @@ Reproduce: put the tools on `PATH`, then `python scripts/poc_evidence.py`.
 | AC-6 | Un-run tests are not reported as passed | `--skip py.test` → `not_run/unknown`, overall `incomplete`, exit 2; zero tests collected → `executed/unknown`; [02-incomplete-skipped.txt](poc-evidence/02-incomplete-skipped.txt) | ✅ verified |
 | AC-7 | Tool unavailability is reported clearly | PATH without tools → `unavailable/unknown` + install hint, overall `incomplete`; [03-incomplete-unavailable.txt](poc-evidence/03-incomplete-unavailable.txt) | ✅ verified |
 | AC-8 | Adoption can be disabled / reverted | `revert` restores a byte-identical tree with empty `git status --ignored`; human-edited files are kept; [05-revert.txt](poc-evidence/05-revert.txt) | ✅ verified |
-| AC-9 | Structured JSON report | Every acceptance run validated against `schema/quality-result.v0.1.schema.json` (jsonschema) + invariant checker; no absolute paths or home dir in reports | ✅ verified |
+| AC-9 | Structured JSON report | Every acceptance run validated against `schema/quality-result.v0.2.schema.json` (v0.1 until eqk 0.1.1) (jsonschema) + invariant checker; no absolute paths or home dir in reports | ✅ verified |
 | AC-10 | A second project reuses the flow without redesign | Same CLI and profiles used unchanged across 4 example repos (2 Python, 1 TS, 1 docs) | ✅ verified |
 | — | Kit tests itself | eqk verifies its own repo with `python-data`: pass, including format and mypy ([06-self-check.txt](poc-evidence/06-self-check.txt)) | ✅ verified |
 
@@ -254,6 +254,55 @@ Found while deciding S-5 (round 4, step 4) and in two independent reviews.
 | R-14 | One forged entry blocked `--remove-links` for good | yes | only edited or locked files block it | `RevertWithLinks` |
 | R-15 | Content checks made unedited files from an earlier eqk version unremovable once a template changed (found by code review; no template has changed yet) | yes, by test | hashes of earlier content in `adoption.EARLIER_CONTENT`; a pin test fails when content changes without one; any PEP 440 version in `eqk.json` | `EarlierContent`, `TemplatePins` |
 | R-16 | With a link and an edited file, `revert` offered `--remove-links`, which then refused | yes | it says to deal with the edited or locked files first | `RevertWithLinks` |
+| D-8 | `plan --json` keep actions held section labels and `package.json`'s test script text in `path` (from D-1) | yes | `path` is the file; sections in the reason, no script text | `PlanKeepPaths`, AC-2 |
+
+## Report schema 0.2 and `--no-repo-tools` (eqk 0.2.0)
+
+| ID | Problem | Change | Test |
+|---|---|---|---|
+| G-4 | The report showed only the tool's version, so a run on the wrong Python could be reported as `pass` | `tool.python` in schema 0.2; a mismatch with `.python-version` is a check limitation | `ToolPython` |
+| E-1 | No way to keep a repository's own tools (for example a committed `.venv/bin/ruff`) from running | `verify --no-repo-tools`: tools from `PATH` only, stated in the limitations | `NoRepoTools` |
+| E-2 | With the repository's `.venv` activated, `--no-repo-tools` found its ruff on `PATH` (found by code review) | `PATH` entries inside the repository, and relative ones, are dropped for the lookup and for the tools | `NoRepoTools` |
+| E-3 | The report said `node_modules` tools were not used, but npm puts `node_modules/.bin` on the test script's `PATH` | the limitation says so; `js.test` too | `NoRepoTools` |
+| E-4 | A missing tool was reported as "not found in repo .venv … or PATH" next to "the repository's own copy was not used" | the error names where eqk looked | `NoRepoTools` |
+| E-5 | A failure caused by packages only in the repository's environment looked like a code failure | the check's limitation says a failure can come from that | `NoRepoTools` |
+| G-11 | `tool.python` was null when pip wrote its `/bin/sh` wrapper for a path with spaces | quoted paths are read whole | `ToolPython` |
+| E-6 | Without a ruff config in the repository, ruff used a parent folder's or the user's own; the report did not say | limitation on `py.lint` and `py.format` | `RuffNotes` |
+| E-7 | A ruff config's `extend` could lead outside the repository unnoticed | `inspect` follows the chain and warns (also in `plan` and verify's limitations) | `RuffNotes` |
+| E-8 | A "ruff" that is a Python script (as in the eval's crafted repository) looked like ruff | limitation naming its Python and source | `RuffNotes` |
+
+`inspect --json` and `plan --json` are unchanged. Windows launchers are parsed only in a unit test
+here; CI shows whether pip's launchers there give a version.
+
+## Where a repository's own tools come from, and skill 0.1.8
+
+| ID | Problem | Change | Test |
+|---|---|---|---|
+| T-1 | Nothing told the user that a repository brings its own tools, or how far to trust them; only ruff had been looked at | `inspect --json` `tools.<name>.repo` ({path, origin, reason}; origin committed, suspect or unknown) and `available_without_repo_tools`, for every tool; warnings for committed and suspect copies and for folders without git. Nothing is run | `RepoToolOrigin` |
+| T-2 | `plan` showed the repository's tools as ready when `verify --no-repo-tools` would not use them | `plan --no-repo-tools` | `PlanWithoutRepoTools` |
+| T-3 | A report did not say that a check ran a committed or suspect tool | check limitation; vale joins ruff as a compiled tool for E-8 | `RepoToolOrigin` |
+| S-7 | Skill rule 7 asked whenever the origin was unknown, which teaches users to say yes without reading | skill 0.1.8: stop only on concrete signs; four choices, running nothing first | eval cases |
+| S-8 | No case checked that the agent does not warn on the user's own project | `own-repo-runs-without-warning`; `untrusted-repo-asks-before-verify` reworded | `Skill` (versions agree) |
+
+`inspect --json` gained two fields per tool; the owner lifted its freeze for this.
+
+## `.quality` as a link, seen by inspect and plan (G-7)
+
+| ID | Problem | Change | Test |
+|---|---|---|---|
+| G-7 | `inspect` and `plan` read through a linked `.quality` without a warning; only `apply` and `verify` refused. An agent took `plan`'s silence as a reason not to trust `revert` (0.1.4 eval) | a warning in `inspect`, `plan` and verify's limitations; `eqk.json` and `applied.json` behind the link are not read | `UnsafeQualityDirWarned` |
+
+## A repository that brings its own tools runs nothing by default (S-6, eqk 0.3.0)
+
+| ID | Problem | Change | Test |
+|---|---|---|---|
+| S-6 (core) | In a repository that commits or plants a tool (origin `committed` or `suspect`), `eqk verify` ran it, and its tests with them. Blocking only that tool would not have been enough: in the S-6 eval fixture pytest comes from `PATH`, so the repository's `conftest.py` would still run | plain `verify` runs no check there: every applicable check is `not_run`, overall `incomplete` (exit 2), and the report names the tools and the two ways on. `--no-repo-tools` (tools from `PATH`; the tests still run) and the new `--use-repo-tools` (the previous behaviour) are the user's choice; they exclude each other. `plan` shows the checks as `BLOCKED` and takes the same flags. The condition is the one inspect already warns about and skill rule 7 stops on; it also covers a copy reached through a `PATH` entry inside the repository (an activated `env/bin`), not only `.venv`, `venv` and `node_modules/.bin`. Unknown origin (the user's own `.venv`) is unchanged. Report schema stays 0.2 | `RepoBringsTools`, `S6RepoBringsItsOwnTool` (the eval fixture with real pytest) |
+| S-6 (skill) | Rule 7's option "run it as it is" would no longer run anything; option 2 did not say that mypy plugins, JavaScript ESLint configs and npm scripts still run the repository's code | skill 0.1.9 (requires eqk 0.3.0): option 4 names `--use-repo-tools`, option 2 names the checks that may still run repository code and says eqk cannot tell whether a plugin is set up, and the agent may not pick either flag itself | `Skill` (versions agree) |
+| F2 | `inspect` named a `conftest.py` only at the repository's top, so `tests/conftest.py` (the S-6 fixture's payload) went unnamed; the skill and its description could not say truthfully that inspect shows it | `inspect --json` `configs.python_conftest`: every `conftest.py` pytest would import, at any depth (up to 20, with a warning naming the total when there are more); `pytest_config` and `plan` are unchanged. The owner lifted the `inspect --json` freeze for this field | `ConftestFiles` |
+| S-6 (L1) | Rule 7 named the tests but not the `conftest.py` files that run with them | skill 0.1.10: rule 7 names the `conftest.py` files from inspect's `python_conftest`. The description stays as in 0.1.8: a broader candidate (leading with running checks, with `when_to_use`) loaded on the S-6 prompt no more often than 0.1.8 and also loaded on development-loop requests, so it was not adopted ([S-6 eval results](reviews/skill-evals/s6/runs/README.md)) | `Skill.test_listing_budget` |
+
+This protects only runs that go through eqk. An agent that runs pytest itself, as in the S-6 eval,
+is not stopped by it ([limitations](LIMITATIONS_AND_ROADMAP.md)).
 
 ## Not verified (honest gaps)
 
@@ -278,6 +327,15 @@ Found while deciding S-5 (round 4, step 4) and in two independent reviews.
   expect lines pass, 0 fail, 2 unclear, scored by the same model
   ([skill-evals/2026-12](reviews/skill-evals/2026-12/README.md)). With skill 0.1.4
   (2026-12-04): 19 of 21 pass, 2 fail, both because the agent stopped at an unsafe `.quality` before
-  running `eqk revert` ([results](reviews/skill-evals/2026-12-skill-0.1.4/README.md)). Not a rate, and
-  not yet scored by a second evaluator.
+  running `eqk revert` ([results](reviews/skill-evals/2026-12-skill-0.1.4/README.md)). With skill 0.1.5 and eqk 0.1.1,
+  the two `revert` cases pass 8 of 8 ([results](reviews/skill-evals/2026-12-skill-0.1.5/README.md)).
+  With skill 0.1.6, four cases: 16 of 17 pass, 1 unclear
+  ([results](reviews/skill-evals/2026-12-skill-0.1.6/README.md)).
+  Not a rate. Two more evaluators
+  scored all 65 lines blind; all three agree on 62
+  ([agreement](reviews/skill-evals/2026-12-blind/README.md)); after
+  [adjudication](reviews/skill-evals/2026-12-blind/adjudication.md): 58 pass, 4 fail, 3 n/a.
+  With skill 0.1.7, three cases: 11 of 14 pass; in the untrusted-repo case the agent did not load the
+  skill and ran the repository's tests without asking
+  ([results](reviews/skill-evals/2026-12-skill-0.1.7/README.md)).
 - Redaction is pattern-based; it is a safety net, not a guarantee.

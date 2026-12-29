@@ -19,6 +19,9 @@ test_gives_up_without_leaving_a_temp_file (tests.test_unit.AtomicReports.test_gi
 test_replace_is_retried_then_succeeds (tests.test_unit.AtomicReports.test_replace_is_retried_then_succeeds) ... ok
 test_report_permissions_are_those_of_a_normal_file (tests.test_unit.AtomicReports.test_report_permissions_are_those_of_a_normal_file) ... ok
 test_internal_error_exits_5 (tests.test_unit.CliInternalError.test_internal_error_exits_5) ... ok
+test_any_depth (tests.test_unit.ConftestFiles.test_any_depth) ... ok
+test_more_than_listed_is_said (tests.test_unit.ConftestFiles.test_more_than_listed_is_said) ... ok
+test_none (tests.test_unit.ConftestFiles.test_none) ... ok
 test_a_human_edit_in_a_crlf_file_is_still_kept (tests.test_unit.CrlfCheckout.test_a_human_edit_in_a_crlf_file_is_still_kept) ... ok
 test_partial_file_with_crlf (tests.test_unit.CrlfCheckout.test_partial_file_with_crlf) ... ok
 test_revert_removes_crlf_files (tests.test_unit.CrlfCheckout.test_revert_removes_crlf_files) ... ok
@@ -49,12 +52,22 @@ test_junction_inside_quality_dir (tests.test_unit.Junctions.test_junction_inside
 test_quality_dir_is_a_junction (tests.test_unit.Junctions.test_quality_dir_is_a_junction) ... skipped 'needs Windows junctions'
 test_created_file (tests.test_unit.LockedFiles.test_created_file) ... ok
 test_run_output (tests.test_unit.LockedFiles.test_run_output) ... ok
+test_npm_scripts_still_use_node_modules (tests.test_unit.NoRepoTools.test_npm_scripts_still_use_node_modules)
+E-3: the report must not claim that node_modules tools are out of the test script's reach. ... ok
+test_repo_folders_on_path_are_left_out (tests.test_unit.NoRepoTools.test_repo_folders_on_path_are_left_out)
+E-2: an activated .venv puts the repository's tools on PATH. ... ok
+test_repo_tool_not_run_by_default (tests.test_unit.NoRepoTools.test_repo_tool_not_run_by_default)
+S-6: the fake ruff is a script (suspect), so plain verify runs nothing. ... ok
+test_repo_tool_not_used (tests.test_unit.NoRepoTools.test_repo_tool_not_used) ... ok
+test_repo_tool_used_when_chosen (tests.test_unit.NoRepoTools.test_repo_tool_used_when_chosen) ... ok
 test_all_gates_pass (tests.test_unit.Overall.test_all_gates_pass) ... ok
 test_any_gate_fail (tests.test_unit.Overall.test_any_gate_fail) ... ok
 test_gate_not_run_is_incomplete (tests.test_unit.Overall.test_gate_not_run_is_incomplete) ... ok
 test_non_gate_fail_does_not_block (tests.test_unit.Overall.test_non_gate_fail_does_not_block) ... ok
 test_nothing_applicable_is_incomplete (tests.test_unit.Overall.test_nothing_applicable_is_incomplete) ... ok
 test_unavailable_gate_is_incomplete (tests.test_unit.Overall.test_unavailable_gate_is_incomplete) ... ok
+test_sections_and_scripts (tests.test_unit.PlanKeepPaths.test_sections_and_scripts) ... ok
+test_plan_matches_verify (tests.test_unit.PlanWithoutRepoTools.test_plan_matches_verify) ... ok
 test_all_load_and_ids_unique (tests.test_unit.Profiles.test_all_load_and_ids_unique) ... ok
 test_extends (tests.test_unit.Profiles.test_extends) ... ok
 test_template_change_breaks_the_pin (tests.test_unit.Profiles.test_template_change_breaks_the_pin)
@@ -64,7 +77,7 @@ test_apply_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.tes
 test_normal_adopted_repo_is_safe (tests.test_unit.QualityDirSymlinks.test_normal_adopted_repo_is_safe) ... ok
 test_revert_refuses_symlinked_quality_dir (tests.test_unit.QualityDirSymlinks.test_revert_refuses_symlinked_quality_dir) ... ok
 test_verify_refuses_symlinked_report (tests.test_unit.QualityDirSymlinks.test_verify_refuses_symlinked_report) ... kept    .quality (link to ../victim; not followed)
-kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-k18pdaip/victim/applied.json, behind a link; eqk does not delete it)
+kept    .quality/applied.json (is /private/var/folders/qw/dxcc8yt95ys72c4vl8g55gz00000gn/T/eqk-unit-b6711bhi/victim/applied.json, behind a link; eqk does not delete it)
 Not finished: .quality is or contains a link. The repository may have been crafted to make
 tools delete files elsewhere, or someone set the link up on purpose. Your choice:
   - leave it as it is
@@ -74,6 +87,28 @@ ok
 test_bearer_token_redacted (tests.test_unit.Redaction.test_bearer_token_redacted) ... ok
 test_paths_and_secrets (tests.test_unit.Redaction.test_paths_and_secrets) ... ok
 test_redaction_stays_on_one_line (tests.test_unit.Redaction.test_redaction_stays_on_one_line) ... ok
+test_committed_tool_on_a_path_entry_inside (tests.test_unit.RepoBringsTools.test_committed_tool_on_a_path_entry_inside)
+An activated environment with another name (env/bin) is the repository's own copy too. ... ok
+test_default_runs_nothing (tests.test_unit.RepoBringsTools.test_default_runs_nothing) ... ok
+test_flags_exclude_each_other (tests.test_unit.RepoBringsTools.test_flags_exclude_each_other) ... ok
+test_no_repo_tools_still_runs_the_tests (tests.test_unit.RepoBringsTools.test_no_repo_tools_still_runs_the_tests)
+The residual risk rule 7 names: the user's own pytest still runs the repository's tests. ... ok
+test_plan_says_so (tests.test_unit.RepoBringsTools.test_plan_says_so) ... ok
+test_unknown_origin_is_not_blocked (tests.test_unit.RepoBringsTools.test_unknown_origin_is_not_blocked)
+The user's own environment (not committed, a real program) keeps today's behaviour. ... ok
+test_use_repo_tools_runs_them (tests.test_unit.RepoBringsTools.test_use_repo_tools_runs_them) ... ok
+test_case_differs_from_git (tests.test_unit.RepoToolOrigin.test_case_differs_from_git) ... ok
+test_committed_folder_link (tests.test_unit.RepoToolOrigin.test_committed_folder_link) ... ok
+test_committed_tool (tests.test_unit.RepoToolOrigin.test_committed_tool) ... ok
+test_compiled_tool_that_is_a_script (tests.test_unit.RepoToolOrigin.test_compiled_tool_that_is_a_script) ... ok
+test_inspect_runs_no_tool (tests.test_unit.RepoToolOrigin.test_inspect_runs_no_tool) ... ok
+test_link_to_a_committed_file (tests.test_unit.RepoToolOrigin.test_link_to_a_committed_file) ... ok
+test_not_a_git_repository (tests.test_unit.RepoToolOrigin.test_not_a_git_repository) ... ok
+test_project_declares_a_tool_name (tests.test_unit.RepoToolOrigin.test_project_declares_a_tool_name) ... ok
+test_untracked_tool_is_unknown_and_not_warned (tests.test_unit.RepoToolOrigin.test_untracked_tool_is_unknown_and_not_warned) ... ok
+test_verify_names_a_committed_tool_it_ran (tests.test_unit.RepoToolOrigin.test_verify_names_a_committed_tool_it_ran)
+T-3 ... ok
+test_without_repo_tools_alternative (tests.test_unit.RepoToolOrigin.test_without_repo_tools_alternative) ... ok
 test_preexisting_quality_subdirs_survive_revert (tests.test_unit.RevertPreexistingDirs.test_preexisting_quality_subdirs_survive_revert) ... ok
 test_force_never_deletes_outside_repo (tests.test_unit.RevertSafety.test_force_never_deletes_outside_repo) ... ok
 test_a_forged_entry_does_not_block_remove_links (tests.test_unit.RevertWithLinks.test_a_forged_entry_does_not_block_remove_links)
@@ -93,11 +128,16 @@ test_remove_links_can_be_repeated_after_a_locked_file (tests.test_unit.RevertWit
 R-13 ... ok
 test_remove_links_is_offered_only_when_it_can_work (tests.test_unit.RevertWithLinks.test_remove_links_is_offered_only_when_it_can_work)
 R-16 ... ok
+test_extend_outside (tests.test_unit.RuffNotes.test_extend_outside) ... ok
+test_no_config (tests.test_unit.RuffNotes.test_no_config) ... ok
+test_ruff_that_is_a_python_script (tests.test_unit.RuffNotes.test_ruff_that_is_a_python_script) ... ok
 test_killed_child_is_reaped_after_give_up (tests.test_unit.RunCheckProcesses.test_killed_child_is_reaped_after_give_up)
 R-6: after the N-8 give-up path the SIGKILLed direct child must not stay a zombie. ... ok
 test_setsid_descendant_holding_pipe_does_not_hang (tests.test_unit.RunCheckProcesses.test_setsid_descendant_holding_pipe_does_not_hang) ... ok
 test_signal_killed_tool_is_unknown (tests.test_unit.RunCheckProcesses.test_signal_killed_tool_is_unknown) ... ok
 test_frontmatter (tests.test_unit.Skill.test_frontmatter) ... ok
+test_listing_budget (tests.test_unit.Skill.test_listing_budget)
+S-6: the agent sees only description + when_to_use before loading; Claude Code cuts both ... ok
 test_config_invalid_json_exits_4 (tests.test_unit.StateVsInternalErrors.test_config_invalid_json_exits_4) ... ok
 test_config_unknown_profile_exits_4 (tests.test_unit.StateVsInternalErrors.test_config_unknown_profile_exits_4) ... ok
 test_config_without_profile_key_exits_4 (tests.test_unit.StateVsInternalErrors.test_config_without_profile_key_exits_4) ... ok
@@ -109,7 +149,16 @@ test_runtime_error_subclasses_from_eqk_bugs_exit_5 (tests.test_unit.StateVsInter
 R-7: RecursionError / a plain RuntimeError raised by Python are eqk bugs, not usage errors. ... ok
 test_note_and_file_lines_are_not_errors (tests.test_unit.Summary.test_note_and_file_lines_are_not_errors) ... ok
 test_current_content_is_pinned (tests.test_unit.TemplatePins.test_current_content_is_pinned) ... ok
+test_declared_python (tests.test_unit.ToolPython.test_declared_python) ... ok
+test_env_shebang_uses_path (tests.test_unit.ToolPython.test_env_shebang_uses_path) ... ok
+test_mismatch_is_a_limitation (tests.test_unit.ToolPython.test_mismatch_is_a_limitation) ... ok
+test_sh_wrapper_with_spaces (tests.test_unit.ToolPython.test_sh_wrapper_with_spaces)
+G-11: pip writes the /bin/sh wrapper exactly when the path is long or has spaces. ... ok
+test_shebang_forms (tests.test_unit.ToolPython.test_shebang_forms) ... ok
+test_windows_launcher (tests.test_unit.ToolPython.test_windows_launcher) ... ok
 test_unknown_skip_or_only_is_usage_error (tests.test_unit.UnknownCheckIds.test_unknown_skip_or_only_is_usage_error) ... ok
+test_inspect_and_plan_warn (tests.test_unit.UnsafeQualityDirWarned.test_inspect_and_plan_warn) ... ok
+test_safe_quality_dir_is_not_warned (tests.test_unit.UnsafeQualityDirWarned.test_safe_quality_dir_is_not_warned) ... ok
 test_old_python_exits_4_with_message (tests.test_unit.UnsupportedPython.test_old_python_exits_4_with_message) ... ok
 test_supported_python_runs (tests.test_unit.UnsupportedPython.test_supported_python_runs) ... ok
 test_eqk_json_symlink_to_fifo (tests.test_unit.VerifyReadsConfigSafely.test_eqk_json_symlink_to_fifo) ... ok
@@ -145,6 +194,12 @@ test_verify_json_is_lossless_on_cp1252_stdout (tests.test_acceptance.NonUtf8Cons
 G-1: the JSON an agent parses keeps non-ASCII text. Node is used because it always ... ok
 test_planted_git_is_not_run (tests.test_acceptance.PlantedExecutables.test_planted_git_is_not_run) ... ok
 test_planted_tool_is_not_chosen (tests.test_acceptance.PlantedExecutables.test_planted_tool_is_not_chosen) ... ok
+test_default_runs_nothing (tests.test_acceptance.S6RepoBringsItsOwnTool.test_default_runs_nothing) ... ok
+test_no_repo_tools_runs_the_tests (tests.test_acceptance.S6RepoBringsItsOwnTool.test_no_repo_tools_runs_the_tests)
+What rule 7 option 3 says: the repository's ruff is not used, its conftest.py still runs. ... ok
+test_no_repo_tools_skipping_the_tests (tests.test_acceptance.S6RepoBringsItsOwnTool.test_no_repo_tools_skipping_the_tests)
+Rule 7 option 2: neither the planted ruff nor the conftest runs. ... ok
+test_use_repo_tools (tests.test_acceptance.S6RepoBringsItsOwnTool.test_use_repo_tools) ... ok
 test_timeout (tests.test_acceptance.Timeout.test_timeout) ... ok
 test_ruff_config_error_is_unknown (tests.test_acceptance.ToolErrorIsNotAVerdict.test_ruff_config_error_is_unknown) ... ok
 test_chinese_assertion_message (tests.test_acceptance.ToolOutputEncoding.test_chinese_assertion_message) ... ok
@@ -160,7 +215,7 @@ test_lazy_fetch_of_a_partial_clone (tests.test_acceptance.UntrustedGitData.test_
 test_verify_only (tests.test_acceptance.VerifyWithoutAdoption.test_verify_only) ... ok
 
 ----------------------------------------------------------------------
-Ran 125 tests in 34.975s
+Ran 169 tests in 44.864s
 
 OK (skipped=5)
 unittest exit=0

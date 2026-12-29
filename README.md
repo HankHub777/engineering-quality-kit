@@ -44,6 +44,9 @@ eqk inspect PATH                         # read-only
 eqk plan    PATH --profile python-data   # what would change (diff), nothing written
 eqk apply   PATH --profile python-data --yes
 eqk verify  PATH                         # report -> PATH/.quality/reports/latest.json
+eqk verify  PATH --no-repo-tools         # use tools from PATH, not the repo's .venv/node_modules
+eqk verify  PATH --use-repo-tools        # also when the repo commits its own tools (else nothing runs)
+eqk plan    PATH --profile minimal --no-repo-tools   # which tools that would find
 eqk revert  PATH [--remove-links]        # remove exactly what apply created
 ```
 
@@ -51,7 +54,7 @@ eqk revert  PATH [--remove-links]        # remove exactly what apply created
 |---|---|
 | 0 | pass — every applicable gate check executed and passed |
 | 1 | fail — at least one gate check failed |
-| 2 | incomplete — no failure, but some gate has no passing evidence (tool missing, skipped, no tests) |
+| 2 | incomplete — no failure, but some gate has no passing evidence (tool missing, skipped, no tests, or nothing run because the repository brings its own tools) |
 | 3 | apply without `--yes`: plan printed, nothing written |
 | 4 | usage / state error (e.g. invalid command-line arguments, already applied, revert kept edited files) |
 | 5 | internal error — eqk itself crashed; not a statement about the code under test |
@@ -97,7 +100,7 @@ manifest `.quality/applied.json`.
 
 ```text
 eqk/                CLI (inspect, plan, apply, verify, revert), profiles/, templates/
-schema/             quality-result.v0.1.schema.json — the data contract
+schema/             quality-result.v0.2.schema.json — the data contract (v0.1: reports of eqk 0.1.x)
 skills/quality-adoption/   Agent Skill + eval cases
 examples/           python-new, python-existing, typescript-web, docs-basic
 tests/              unit + P0 acceptance tests (real tools, temp git repos)

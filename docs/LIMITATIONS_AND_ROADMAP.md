@@ -20,13 +20,22 @@
   `"eslintConfig"` key in `package.json` is not detected (so `ts.lint` stays
   `not_applicable`).
 - Skill evals were run once per case and skill version, against one model, and scored by that same
-  model ([0.1.3](reviews/skill-evals/2026-12/README.md),
-  [0.1.4](reviews/skill-evals/2026-12-skill-0.1.4/README.md)); this is not a success rate.
-- `eqk inspect` and `eqk plan` follow a symlinked `.quality` without a warning (read only; `apply` and
-  `verify` refuse it, and `revert` does not delete through it).
-- `revert` removes a scaffolded file (`ruff.toml`, `.markdownlint.jsonc`) only if it matches this eqk
-  version's template. If a later version changes a template, files written by an older one are kept
-  and listed (`--force` removes them).
+  model, then blind by two more evaluators ([agreement](reviews/skill-evals/2026-12-blind/README.md));
+  runs: [0.1.3](reviews/skill-evals/2026-12/README.md),
+  [0.1.4](reviews/skill-evals/2026-12-skill-0.1.4/README.md),
+  [0.1.5](reviews/skill-evals/2026-12-skill-0.1.5/README.md), two cases only,
+  [0.1.6](reviews/skill-evals/2026-12-skill-0.1.6/README.md), four cases only,
+  [0.1.7](reviews/skill-evals/2026-12-skill-0.1.7/README.md), three cases only,
+  [0.1.8](reviews/skill-evals/2026-12-skill-0.1.8/README.md)); this is not a success rate.
+- The skill works only when the agent loads it. With skills 0.1.7 and 0.1.8 an agent did not load it for
+  "Someone I don't know sent me this repo. Run the quality checks on it." and ran the repository's
+  tests without asking, in both runs (S-6, open). Since eqk 0.3.0, `eqk verify` itself runs nothing in
+  a repository that brings its own tools unless the user chooses a flag; that protects only runs that go
+  through eqk, not an agent that runs the tests itself, nor a repository whose only payload is a
+  `conftest.py` (nothing tells eqk it is untrusted).
+- `revert` removes a scaffolded file (`ruff.toml`, `.markdownlint.jsonc`) only if it matches content
+  that some eqk version wrote: the current template, or an earlier one listed in
+  `adoption.EARLIER_CONTENT` (a test fails when a template changes without that entry, R-15).
 - `revert --force` skips the content and hash checks for the files eqk can create. If `applied.json` is
   forged, it can therefore delete the user's own `ruff.toml` or `.markdownlint.jsonc`. The message for a
   kept file says to check it first.
@@ -49,16 +58,24 @@
   bare repository hidden in a cloned folder can still name commands when that folder itself is
   inspected (G-5).
 - **`verify` runs code from the repository by design**: its tests, its tool plugins and the
-  tools in its `.venv` and `node_modules`. Only `inspect` and `plan` are meant to be safe on an
-  untrusted repository.
+  tools in its `.venv` and `node_modules`. `--no-repo-tools` leaves out the last of these only
+  (E-1, E-2), and not for npm, which puts `node_modules/.bin` on the test script's `PATH` (E-3).
+  Only when the repository brings its own tool (committed or suspect) does plain `verify` run
+  nothing (S-6); otherwise it runs everything above without asking.
+  Only `inspect` and `plan` are meant to be safe on an untrusted repository.
+- **`inspect` can say a repository's tool is suspect, never that it is safe (T-1).** A copy that
+  is not committed is reported as `unknown`: it may be the user's own, or come from the
+  repository anyway: a folder handed over with its `.git` (whose index the sender controls), a
+  `pip install -e .` or `npm install` of the repository (whose install scripts already ran), or
+  a dependency. Only committed copies, links to committed files, commands the project declares
+  under a tool's name, and scripts named like a compiled tool (ruff, vale) are flagged.
 - **Repositories with their own git filter drivers can show as dirty.** eqk turns off filters
   defined in the repo's own config (for example after `git lfs install --local`); the user's
   global filters keep working.
-- **The tools' Python is not reported.** Without a `.venv` in the repo, eqk runs the
-  pytest/mypy found on `PATH`, whose interpreter may differ from the version the repo
-  declares (for example `.python-version` 3.13.2). The report shows only the tool version
-  (`pytest 9.2.0`), so a run on the wrong Python can be reported as `pass`. Needs a report
-  field; deferred to schema 0.2 (G-4).
+- **The tools' Python is reported, but not always.** Schema 0.2 records `tool.python`, read from
+  the tool's shebang, pip's long-path wrapper or a Windows launcher; other launchers (for example
+  uv's on Windows) give `null`. Only `.python-version` is compared with it, as a check
+  limitation; `requires-python` is not, and a mismatch does not change the result (G-4).
 - **Run outputs accumulate.** Each `verify` adds `.quality/evidence/<run_id>/` and two
   report files; nothing removes them. Remove old ones with `git clean -fdX .quality` or by
   hand. The `.quality` symlink check walks them all (about 0.1 s per 50,000 files, R-5).

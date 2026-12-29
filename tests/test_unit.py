@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -547,6 +548,23 @@ class QualityDirSymlinks(QualityDirVictim):
         self.assertTrue(ok, why)
 
 
+class PlanKeepPaths(TempRepo):
+    """D-8: a keep action's path is a file; sections go in the reason, script text nowhere."""
+
+    def test_sections_and_scripts(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        (self.root / "pyproject.toml").write_text("[tool.ruff]\n[tool.mypy]\n")
+        (self.root / "setup.cfg").write_text("[tool:pytest]\n")
+        (self.root / "package.json").write_text(json.dumps({"scripts": {"test": "echo MARKER"}}))
+        actions = adoption.build_plan(self.root, "python-data")["actions"]
+        keep = {a["path"]: a["reason"] for a in actions if a["op"] == "keep"}
+        self.assertEqual(len([a for a in actions if a["path"] == "pyproject.toml"]), 1)
+        self.assertIn("ruff config ([tool.ruff]), mypy config ([tool.mypy])", keep["pyproject.toml"])
+        self.assertIn("[tool:pytest]", keep["setup.cfg"])
+        self.assertIn("npm test script (scripts.test)", keep["package.json"])
+        self.assertNotIn("MARKER", json.dumps(actions))
+
+
 class ForgedManifest(TempRepo):
     """G-8: applied.json may come from a crafted repo; it must not make revert delete the user's files."""
 
@@ -782,6 +800,549 @@ class RevertWithLinks(TempRepo):
         self.assertEqual(self.run_revert("--force"), 4, self.output)
         self.assertTrue(own.exists())
         self.assertTrue(os.path.lexists(self.root / "ruff.toml"))
+
+
+def fake_ruff(root: Path, marker: Path | None = None, python: str | None = None) -> Path:
+    """A repository's own .venv ruff that exits 0 (and writes marker): a script on POSIX, .cmd on Windows.
+
+    python: on POSIX, the interpreter for a Python script instead of a shell script.
+    """
+    if sys.platform == "win32":
+        tool = root / ".venv/Scripts/ruff.cmd"
+        tool.parent.mkdir(parents=True)
+        tool.write_text((f'@echo ran>> "{marker}"\r\n' if marker else "") + "@exit /b 0\r\n")
+        return tool
+    tool = root / ".venv/bin/ruff"
+    tool.parent.mkdir(parents=True)
+    if python:
+        tool.write_text(f"#!{python}\nimport sys\nsys.exit(0)\n")
+    else:
+        tool.write_text("#!/bin/sh\n" + (f"echo ran >> '{marker}'\n" if marker else "") + "exit 0\n")
+    tool.chmod(0o755)
+    return tool
+
+
+class ToolPython(TempRepo):
+    """G-4: the report says which Python a Python tool ran on."""
+
+    VERSION = ".".join(map(str, sys.version_info[:3]))
+
+    def tool(self, text: bytes, name: str = "tool") -> str:
+        exe = self.base / name
+        exe.write_bytes(text)
+        exe.chmod(0o755)
+        return str(exe)
+
+    def test_shebang_forms(self) -> None:
+        py = sys.executable.encode()
+        self.assertEqual(verify_mod._tool_python(self.tool(b"#!" + py + b"\nimport x\n"), self.root), self.VERSION)
+        wrapper = b"#!/bin/sh\n'''exec' \"" + py + b'" "$0" "$@"\n\' \'\'\'\nimport x\n'
+        self.assertEqual(verify_mod._tool_python(self.tool(wrapper), self.root), self.VERSION)
+        self.assertIsNone(verify_mod._tool_python(self.tool(b"#!/usr/bin/env node\n"), self.root))
+        self.assertIsNone(verify_mod._tool_python(self.tool(b"\x7fELF\x02\x01\x01binary"), self.root))
+        self.assertIsNone(verify_mod._tool_python(self.tool(b"#!/nonexistent/python3\n"), self.root))
+
+    def test_env_shebang_uses_path(self) -> None:
+        d = str(Path(sys.executable).parent)
+        with mock.patch.dict(os.environ, {"PATH": d}):
+            name = Path(sys.executable).name
+            if not name.startswith("python"):
+                self.skipTest(f"interpreter is named {name}")
+            self.assertEqual(
+                verify_mod._tool_python(self.tool(b"#!/usr/bin/env " + name.encode() + b"\n"), self.root),
+                self.VERSION,
+            )
+
+    def test_sh_wrapper_with_spaces(self) -> None:
+        """G-11: pip writes the /bin/sh wrapper exactly when the path is long or has spaces."""
+        for path in (b"/Users/a/My Projects/x/.venv/bin/python", b"/opt/long/path/.venv/bin/python3.13"):
+            quoted = b'"' + path + b'"' if b" " in path else path
+            wrapper = b"#!/bin/sh\n'''exec' " + quoted + b' "$0" "$@"\n' + b"' '''\nimport x\n"
+            with self.subTest(path=path):
+                self.assertEqual(verify_mod._interpreter(wrapper, []), path.decode())
+
+    def test_windows_launcher(self) -> None:
+        launcher = b"MZ\x90\x00...code...#!C:\\Users\\a b\\.venv\\Scripts\\python.exe\r\nPK\x03\x04zip"
+        self.assertEqual(verify_mod._interpreter(launcher, []), "C:\\Users\\a b\\.venv\\Scripts\\python.exe")
+        quoted = b'MZ...#!"C:\\x\\pythonw.exe"\nPK'
+        self.assertEqual(verify_mod._interpreter(quoted, []), "C:\\x\\pythonw.exe")
+
+    def test_declared_python(self) -> None:
+        f = self.root / ".python-version"
+        for text, want in (("3.13.2\n", "3.13"), ("3.12", "3.12"), ("pypy3.10\n", None), ("", None)):
+            with self.subTest(text=text):
+                f.write_text(text)
+                self.assertEqual(verify_mod._declared_python(self.root), want)
+
+    def test_mismatch_is_a_limitation(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        (self.root / ".python-version").write_text("2.7\n")
+        fake_ruff(self.root, python=sys.executable)
+        with contextlib.ExitStack() as stack:
+            if sys.platform == "win32":  # a .cmd names no interpreter; launchers: test_windows_launcher
+                stack.enter_context(mock.patch.object(verify_mod, "_tool_python", return_value=self.VERSION))
+            report, _ = verify_mod.verify(
+                self.root, "minimal", only={"py.lint"}, out=self.base / "out", use_repo_tools=True
+            )
+        check = next(c for c in report["checks"] if c["check_id"] == "py.lint")
+        self.assertEqual(check["tool"]["python"], self.VERSION)
+        self.assertIn(
+            f"ran on Python {self.VERSION}; the repository's .python-version asks for 2.7", check["limitations"]
+        )
+
+
+class RuffNotes(TempRepo):
+    """E-6 to E-8: what decides a ruff result, beyond its exit code."""
+
+    def lint(self) -> dict:
+        # The fake ruff is a script, so origin suspect: these notes are about running it (S-6).
+        report, _ = verify_mod.verify(
+            self.root, "minimal", only={"py.lint"}, out=self.base / "out", use_repo_tools=True
+        )
+        return next(c for c in report["checks"] if c["check_id"] == "py.lint")
+
+    def test_extend_outside(self) -> None:
+        cases = {
+            "../shared.toml": "extends '../shared.toml', outside the repository",
+            "~/ruff.toml": "which depends on the user's home folder or environment",
+            "${CFG}/ruff.toml": "which depends on the user's home folder or environment",
+            "base.toml": "extends '/elsewhere/ruff.toml' (through base.toml), outside the repository",
+        }
+        (self.root / "base.toml").write_text('extend = "/elsewhere/ruff.toml"\n')
+        for value, want in cases.items():
+            with self.subTest(value=value):
+                (self.root / "ruff.toml").write_text(f"extend = {json.dumps(value)}\n")
+                self.assertIn(want, " ".join(inspection.detect(self.root)["warnings"]))
+        (self.root / "base.toml").write_text("")
+        self.assertEqual([w for w in inspection.detect(self.root)["warnings"] if "ruff" in w], [])
+        (self.root / "ruff.toml").unlink()
+        (self.root / "pyproject.toml").write_text('[tool.ruff]\nextend = "../x.toml"\n')
+        self.assertIn(
+            "ruff config pyproject.toml extends '../x.toml'", " ".join(inspection.detect(self.root)["warnings"])
+        )
+
+    def test_ruff_that_is_a_python_script(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        fake_ruff(self.root, python=sys.executable)
+        with contextlib.ExitStack() as stack:
+            if sys.platform == "win32":  # a .cmd names no interpreter
+                stack.enter_context(mock.patch.object(verify_mod, "_tool_python", return_value="3.13.0"))
+            text = " ".join(self.lint()["limitations"])
+        self.assertIn("this ruff (repo-venv) is a Python script running on Python", text)
+
+    def test_no_config(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        fake_ruff(self.root)
+        self.assertIn("the repository has no ruff config", " ".join(self.lint()["limitations"]))
+        (self.root / "ruff.toml").write_text("")
+        self.assertNotIn("no ruff config", " ".join(self.lint()["limitations"]))
+
+
+def fake_tool(root: Path, name: str, folder: str = ".venv") -> Path:
+    """A tool in the repository's own environment: a shell script on POSIX, a .cmd on Windows."""
+    sub = "Scripts" if sys.platform == "win32" and folder != "node_modules" else "bin"
+    d = root / folder / (".bin" if folder == "node_modules" else sub)
+    d.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        tool = d / f"{name}.cmd"
+        tool.write_text("@exit /b 0\r\n")
+    else:
+        tool = d / name
+        tool.write_text("#!/bin/sh\nexit 0\n")
+        tool.chmod(0o755)
+    return tool
+
+
+class RepoToolOrigin(TempRepo):
+    """T-1: inspect says where each of the repository's own tools comes from, for every tool."""
+
+    def git(self, *args: str) -> None:
+        subprocess.run(
+            ["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", *args],
+            cwd=self.root,
+            check=True,
+            capture_output=True,
+        )
+
+    def setUp(self) -> None:
+        super().setUp()
+        if not inspection.util._git_exe():
+            self.skipTest("needs git")  # CI has git everywhere
+        (self.root / "a.py").write_text("x = 1\n")
+        self.git("init", "-q")
+
+    def origin(self, name: str) -> dict:
+        return inspection.inspect_repo(self.root)["tools"][name]
+
+    def test_committed_tool(self) -> None:
+        fake_tool(self.root, "pytest")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        t = self.origin("pytest")
+        self.assertEqual(t["repo"]["origin"], "committed")
+        warnings = " ".join(inspection.inspect_repo(self.root)["warnings"])
+        self.assertIn("the repository brings its own pytest", warnings)
+        self.assertIn("--no-repo-tools", warnings)
+
+    def test_untracked_tool_is_unknown_and_not_warned(self) -> None:
+        (self.root / ".gitignore").write_text(".venv/\n")
+        fake_tool(self.root, "pytest")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        self.assertEqual(self.origin("pytest")["repo"]["origin"], "unknown")
+        self.assertNotIn("brings its own", " ".join(inspection.inspect_repo(self.root)["warnings"]))
+
+    def test_project_declares_a_tool_name(self) -> None:
+        (self.root / "pyproject.toml").write_text('[project]\nname = "x"\n[project.scripts]\nmypy = "x:main"\n')
+        (self.root / "package.json").write_text(json.dumps({"name": "@a/tsc", "bin": "cli.js"}))
+        fake_tool(self.root, "mypy")
+        fake_tool(self.root, "tsc", "node_modules")
+        for name in ("mypy", "tsc"):
+            with self.subTest(name=name):
+                t = self.origin(name)
+                self.assertEqual(t["repo"]["origin"], "suspect", t)
+                self.assertIn(f"declares a command named {name}", t["repo"]["reason"])
+
+    def test_compiled_tool_that_is_a_script(self) -> None:
+        fake_tool(self.root, "ruff")
+        self.assertIn("a script, not ruff's own compiled program", self.origin("ruff")["repo"]["reason"])
+
+    def test_link_to_a_committed_file(self) -> None:
+        target = fake_tool(self.root, "pytest", "tools-venv")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        (self.root / ".venv").mkdir()
+        symlink_or_skip(self, target.parent, self.root / ".venv" / target.parent.name)
+        self.assertEqual(self.origin("pytest")["repo"]["origin"], "committed")
+
+    def test_committed_folder_link(self) -> None:
+        target = fake_tool(self.root, "pytest", "tools-venv")
+        symlink_or_skip(self, self.root / "tools-venv", self.root / ".venv")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        self.assertEqual(self.origin("pytest")["repo"]["origin"], "committed")
+        self.assertTrue(target.exists())
+
+    def test_case_differs_from_git(self) -> None:
+        if sys.platform not in ("darwin", "win32"):
+            self.skipTest("needs Windows or macOS (case-insensitive files)")
+        fake_tool(self.root, "pytest", ".VENV")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        self.assertEqual(self.origin("pytest")["repo"]["origin"], "committed")
+
+    def test_not_a_git_repository(self) -> None:
+        shutil.rmtree(self.root / ".git")
+        fake_tool(self.root, "pytest")
+        t = self.origin("pytest")
+        self.assertEqual(t["repo"]["origin"], "unknown")
+        self.assertIn("not a git repository", " ".join(inspection.inspect_repo(self.root)["warnings"]))
+
+    def test_inspect_runs_no_tool(self) -> None:
+        marker = self.base / "ran.txt"
+        tool = fake_tool(self.root, "ruff")
+        if sys.platform == "win32":
+            tool.write_text(f'@echo ran>> "{marker}"\r\n@exit /b 0\r\n')
+        else:
+            tool.write_text(f"#!/bin/sh\necho ran >> '{marker}'\n")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        inspection.inspect_repo(self.root)
+        self.assertFalse(marker.exists())
+
+    def test_verify_names_a_committed_tool_it_ran(self) -> None:
+        """T-3"""
+        fake_tool(self.root, "ruff")
+        self.git("add", "-A")
+        self.git("commit", "-qm", "x")
+        report, _ = verify_mod.verify(
+            self.root, "minimal", only={"py.lint"}, out=self.base / "out", use_repo_tools=True
+        )
+        lint = next(c for c in report["checks"] if c["check_id"] == "py.lint")
+        self.assertIn("ran the repository's own ruff (", " ".join(lint["limitations"]))
+        self.assertIn(", committed: ", " ".join(lint["limitations"]))
+
+    def test_without_repo_tools_alternative(self) -> None:
+        fake_tool(self.root, "pytest")
+        with mock.patch.dict(os.environ, {"PATH": str(self.base / "empty")}):
+            t = self.origin("pytest")
+        self.assertEqual((t["available"], t["available_without_repo_tools"]), (True, False))
+
+
+class ConftestFiles(TempRepo):
+    """F2: inspect names every conftest.py pytest would import, not only one at the top."""
+
+    def test_any_depth(self) -> None:
+        for rel in ("conftest.py", "tests/conftest.py", "tests/unit/conftest.py", "src/pkg/a.py"):
+            (self.root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / rel).write_text("x = 1\n")
+        info = inspection.inspect_repo(self.root)
+        self.assertEqual(
+            info["configs"]["python_conftest"], ["conftest.py", "tests/conftest.py", "tests/unit/conftest.py"]
+        )
+        self.assertEqual(info["configs"]["pytest_config"], ["conftest.py"])  # unchanged: plan's keep list
+        self.assertIn(
+            "python_conftest: conftest.py, tests/conftest.py, tests/unit/conftest.py", inspection.render(info)
+        )
+
+    def test_none(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        self.assertEqual(inspection.inspect_repo(self.root)["configs"]["python_conftest"], [])
+
+    def test_more_than_listed_is_said(self) -> None:
+        for i in range(inspection.CONFTEST_LIMIT + 3):
+            (self.root / f"t{i:02}").mkdir()
+            (self.root / f"t{i:02}" / "conftest.py").write_text("x = 1\n")
+        info = inspection.inspect_repo(self.root)
+        self.assertEqual(len(info["configs"]["python_conftest"]), inspection.CONFTEST_LIMIT)
+        self.assertIn("23 conftest.py files found; only the first 20 are listed", " ".join(info["warnings"]))
+
+
+def marker_tool(folder: Path, name: str, marker: Path) -> Path:
+    """A tool in `folder` that appends its name to marker and exits 0 (.cmd on Windows)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "win32":
+        tool = folder / f"{name}.cmd"
+        tool.write_text(f'@echo {name}>> "{marker}"\r\n@exit /b 0\r\n')
+    else:
+        tool = folder / name
+        tool.write_text(f"#!/bin/sh\necho {name} >> '{marker}'\nexit 0\n")
+        tool.chmod(0o755)
+    return tool
+
+
+class RepoBringsTools(TempRepo):
+    """S-6: in a repository that brings its own tools, plain `verify` runs no check at all.
+
+    Blocking only the planted tool is not enough: the tests would still run with pytest from
+    PATH, and with them the repository's conftest.py.
+    """
+
+    def setUp(self) -> None:
+        super().setUp()
+        if not inspection.util._git_exe():
+            self.skipTest("needs git")
+        (self.root / "a.py").write_text("x = 1\n")
+        (self.root / "tests").mkdir()
+        (self.root / "tests" / "test_a.py").write_text("def test_a():\n    assert True\n")
+        self.marker = self.base / "ran.txt"
+        sub = ".venv/Scripts" if sys.platform == "win32" else ".venv/bin"
+        marker_tool(self.root / sub, "ruff", self.marker)  # committed below: the planted tool
+        self.path_tools = self.base / "path-tools"
+        marker_tool(self.path_tools, "pytest", self.marker)  # the user's own pytest, on PATH
+        git_dir = os.path.dirname(inspection.util._git_exe() or "")
+        self.env = {"PATH": os.pathsep.join([str(self.path_tools), git_dir])}
+        for args in (("init", "-q"), ("add", "-A"), ("commit", "-qm", "x")):
+            subprocess.run(
+                ["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", *args],
+                cwd=self.root,
+                check=True,
+                capture_output=True,
+            )
+
+    def verify(self, *args: str) -> tuple[int, dict]:
+        argv = ["verify", "--profile", "minimal", "--out", str(self.base / "out"), "--json", *args, str(self.root)]
+        with (
+            mock.patch.dict(os.environ, self.env),
+            mock.patch("sys.stdout", new_callable=io.StringIO) as out,
+            mock.patch("sys.stderr", new=io.StringIO()),
+        ):
+            code = cli.main(argv)
+        return code, json.loads(out.getvalue())
+
+    def ran(self) -> list[str]:
+        """Which tools ran (eqk also runs each with --version, so each name may appear twice)."""
+        return sorted(set(self.marker.read_text().split())) if self.marker.exists() else []
+
+    def test_default_runs_nothing(self) -> None:
+        code, report = self.verify()
+        self.assertEqual(code, 2)
+        self.assertEqual(report["overall"]["status"], "incomplete")
+        self.assertEqual(self.ran(), [], "a check ran in a repository that brings its own tools")
+        for c in report["checks"]:
+            if c["result_status"] != "not_applicable":
+                self.assertEqual((c["execution_status"], c["result_status"]), ("not_run", "unknown"), c)
+                self.assertIn("this is NOT a pass", " ".join(c["limitations"]))
+        text = " ".join(report["limitations"])
+        self.assertIn("nothing was run: the repository brings its own tools: ruff (.venv/", text)
+        self.assertIn("committed", text)
+        self.assertIn("--no-repo-tools", text)
+        self.assertIn("--use-repo-tools", text)
+
+    def test_no_repo_tools_still_runs_the_tests(self) -> None:
+        """The residual risk rule 7 names: the user's own pytest still runs the repository's tests."""
+        code, report = self.verify("--no-repo-tools")
+        self.assertEqual(self.ran(), ["pytest"])
+        self.assertEqual(check_of(report, "py.test")["execution_status"], "executed")
+        self.assertEqual(check_of(report, "py.lint")["execution_status"], "unavailable")
+
+    def test_use_repo_tools_runs_them(self) -> None:
+        code, report = self.verify("--use-repo-tools")
+        self.assertEqual(self.ran(), ["pytest", "ruff"])
+        self.assertEqual(check_of(report, "py.lint")["tool"]["source"], "repo-venv")
+        self.assertIn("--use-repo-tools: ran the checks although", " ".join(report["limitations"]))
+
+    def test_flags_exclude_each_other(self) -> None:
+        for cmd in ("verify", "plan"):
+            with self.subTest(cmd=cmd), mock.patch("sys.stderr", new=io.StringIO()):
+                with self.assertRaises(SystemExit) as e:
+                    cli.main([cmd, "--profile", "minimal", "--no-repo-tools", "--use-repo-tools", str(self.root)])
+                self.assertEqual(e.exception.code, 4)
+        with self.assertRaises(UsageError):
+            verify_mod.verify(self.root, "minimal", repo_tools=False, use_repo_tools=True)
+
+    def test_plan_says_so(self) -> None:
+        with mock.patch.dict(os.environ, self.env):
+            plan = adoption.build_plan(self.root, "minimal")
+            chosen = adoption.build_plan(self.root, "minimal", use_repo_tools=True)
+            text = adoption.render_plan(plan)
+        lint = next(c for c in plan["checks"] if c["id"] == "py.lint")
+        self.assertTrue(lint["blocked"])
+        self.assertIn("BLOCKED", text)
+        self.assertIn("`eqk verify` will run no check: the repository brings its own tools", text)
+        self.assertFalse(any(c["blocked"] for c in chosen["checks"]))
+        self.assertEqual(self.ran(), [])
+
+    def test_committed_tool_on_a_path_entry_inside(self) -> None:
+        """An activated environment with another name (env/bin) is the repository's own copy too."""
+        git = ["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t"]
+        subprocess.run([*git, "rm", "-rq", ".venv"], cwd=self.root, check=True, capture_output=True)
+        env_bin = self.root / "env" / ("Scripts" if sys.platform == "win32" else "bin")
+        marker_tool(env_bin, "pytest", self.marker)
+        subprocess.run([*git, "add", "-A"], cwd=self.root, check=True, capture_output=True)
+        subprocess.run([*git, "commit", "-qm", "env"], cwd=self.root, check=True, capture_output=True)
+        self.env["PATH"] = os.pathsep.join([str(env_bin), self.env["PATH"]])
+        with mock.patch.dict(os.environ, self.env):
+            t = inspection.inspect_repo(self.root)["tools"]["pytest"]
+        self.assertEqual(t["repo"]["origin"], "committed")
+        code, report = self.verify()
+        self.assertEqual(code, 2)
+        self.assertEqual(self.ran(), [])
+        self.assertIn("pytest (env/", " ".join(report["limitations"]))
+
+    def test_unknown_origin_is_not_blocked(self) -> None:
+        """The user's own environment (not committed, a real program) keeps today's behaviour."""
+        subprocess.run(["git", "rm", "-rq", "--cached", ".venv"], cwd=self.root, check=True)
+        (self.root / ".gitignore").write_text(".venv/\n")
+        tool = next((self.root / ".venv").rglob("ruff*"))
+        tool.unlink()
+        marker_tool(tool.parent, "pytest", self.marker)  # pytest is not compiled: a script is not suspect
+        code, report = self.verify()
+        self.assertNotIn("nothing was run", " ".join(report["limitations"]))
+        self.assertEqual(check_of(report, "py.test")["tool"]["source"], "repo-venv")
+        self.assertEqual(self.ran(), ["pytest"])
+
+
+def check_of(report: dict, cid: str) -> dict:
+    return next(c for c in report["checks"] if c["check_id"] == cid)
+
+
+class PlanWithoutRepoTools(TempRepo):
+    """T-2: plan shows the tools that `verify --no-repo-tools` would use."""
+
+    def test_plan_matches_verify(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        fake_tool(self.root, "ruff")
+        with mock.patch.dict(os.environ, {"PATH": str(self.base / "empty")}):
+            default = adoption.build_plan(self.root, "minimal")
+            without = adoption.build_plan(self.root, "minimal", repo_tools=False)
+            with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+                cli.main(["plan", "--profile", "minimal", "--no-repo-tools", str(self.root)])
+        lint = {
+            p: next(c for c in plan["checks"] if c["id"] == "py.lint") for p, plan in (("d", default), ("w", without))
+        }
+        self.assertEqual((lint["d"]["tool_found"], lint["d"]["tool_source"]), (True, "repo-venv"))
+        self.assertEqual((lint["w"]["tool_found"], lint["w"]["tool_source"]), (False, None))
+        self.assertIn("not found on PATH outside the repository (--no-repo-tools)", out.getvalue())
+
+
+class UnsafeQualityDirWarned(TempRepo):
+    """G-7: inspect and plan warn about a linked .quality and read nothing through it."""
+
+    def test_inspect_and_plan_warn(self) -> None:
+        (self.root / "a.py").write_text("x = 1\n")
+        outside = self.base / "elsewhere"
+        outside.mkdir()
+        (outside / "eqk.json").write_text('{"profile": "docs"}\n')
+        (outside / "applied.json").write_text('{"created": []}\n')
+        symlink_or_skip(self, outside, self.root / ".quality")
+        info = inspection.inspect_repo(self.root)
+        self.assertIn(".quality is a symlink or junction", " ".join(info["warnings"]))
+        self.assertEqual(info["configs"]["eqk"], [], "eqk.json behind the link is not read")
+        plan = adoption.build_plan(self.root, "minimal")
+        self.assertIn("`apply` and `verify` will refuse", " ".join(plan["warnings"]))
+        self.assertNotIn(adoption.ALREADY_APPLIED, plan["warnings"])
+        ops = {a["path"]: a["op"] for a in plan["actions"]}
+        self.assertEqual(ops[adoption.CONFIG], "create")
+
+    def test_safe_quality_dir_is_not_warned(self) -> None:
+        (self.root / ".quality").mkdir()
+        self.assertNotIn(".quality", " ".join(inspection.inspect_repo(self.root)["warnings"]))
+
+
+class NoRepoTools(TempRepo):
+    """E-1: verify --no-repo-tools does not run the tools a repository brings along."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        (self.root / "a.py").write_text("x = 1\n")
+        self.marker = self.base / "executed.txt"
+        self.tool = fake_ruff(self.root, self.marker)
+
+    def run_verify(self, *args: str) -> dict:
+        argv = ["verify", "--profile", "minimal", "--only", "py.lint", "--out", str(self.base / "out"), "--json"]
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out, mock.patch("sys.stderr", new=io.StringIO()):
+            cli.main([*argv, *args, str(self.root)])
+        return json.loads(out.getvalue())
+
+    def test_repo_tool_not_run_by_default(self) -> None:
+        """S-6: the fake ruff is a script (suspect), so plain verify runs nothing."""
+        check = self.run_verify()["checks"][0]
+        self.assertEqual((check["execution_status"], check["result_status"]), ("not_run", "unknown"))
+        self.assertFalse(self.marker.exists())
+
+    def test_repo_tool_used_when_chosen(self) -> None:
+        check = self.run_verify("--use-repo-tools")["checks"][0]
+        self.assertEqual(check["tool"]["source"], "repo-venv")
+        self.assertTrue(self.marker.exists())
+
+    def test_repo_tool_not_used(self) -> None:
+        with mock.patch.dict(os.environ, {"PATH": str(self.base / "empty")}):
+            report = self.run_verify("--no-repo-tools")
+        check = report["checks"][0]
+        self.assertFalse(self.marker.exists(), "the repository's ruff ran")
+        self.assertEqual(check["execution_status"], "unavailable")
+        own = "the repository's own ruff (repo-venv) was not used: --no-repo-tools; the tool from PATH may not see "
+        self.assertIn(own + "packages installed in the repository's environment", " ".join(check["limitations"]))
+        self.assertTrue(any(x.startswith("--no-repo-tools:") for x in report["limitations"]))
+        self.assertIn(
+            "tool 'ruff' not found in PATH outside the repository (--no-repo-tools; the repository's own copy "
+            "was not used)",
+            check["summary"]["errors"][0],
+        )
+
+    def test_npm_scripts_still_use_node_modules(self) -> None:
+        """E-3: the report must not claim that node_modules tools are out of the test script's reach."""
+        check = {"id": "js.test", "tool": "npm", "args": ["test"], "gate": True}
+        with mock.patch.dict(os.environ, {"PATH": str(self.base / "empty")}):
+            r = verify_mod.run_check(
+                check, self.root, {"languages": []}, self.base / "out", "run", set(), None, 60, False
+            )
+            report = self.run_verify("--no-repo-tools")
+        self.assertIn("node_modules/.bin first on PATH", " ".join(r["limitations"]))
+        self.assertIn("npm still puts node_modules/.bin first on PATH", " ".join(report["limitations"]))
+
+    def test_repo_folders_on_path_are_left_out(self) -> None:
+        """E-2: an activated .venv puts the repository's tools on PATH."""
+        empty = self.base / "empty"
+        empty.mkdir()
+        path = os.pathsep.join([str(self.tool.parent), str(empty), ".", "relative"])
+        with mock.patch.dict(os.environ, {"PATH": path}):
+            report = self.run_verify("--no-repo-tools")
+            env = verify_mod._tool_env(self.base / "out", self.root, repo_tools=False)
+        self.assertFalse(self.marker.exists(), "the repository's ruff ran through PATH")
+        self.assertEqual(report["checks"][0]["execution_status"], "unavailable")
+        self.assertEqual(env["PATH"], str(empty))
 
 
 class VerifyReadsConfigSafely(TempRepo):
@@ -1254,15 +1815,30 @@ class Profiles(unittest.TestCase):
 
 class Skill(unittest.TestCase):
     def test_frontmatter(self) -> None:
-        text = (KIT / "skills/quality-adoption/SKILL.md").read_text()
+        text = (KIT / "skills/quality-adoption/SKILL.md").read_text(encoding="utf-8")
         m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
         assert m is not None
         fm = m.group(1)
         self.assertRegex(fm, r"(?m)^name: quality-adoption$")
         self.assertRegex(fm, r"(?m)^description: .{40,1024}$")
         self.assertRegex(fm, r"(?m)^\s+version: \d+\.\d+\.\d+$")
-        cases = json.loads((KIT / "skills/quality-adoption/evals/cases.json").read_text())
+        cases = json.loads((KIT / "skills/quality-adoption/evals/cases.json").read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(cases["cases"]), 3)
+        version = re.search(r"(?m)^\s+version: (\S+)$", fm)
+        assert version is not None
+        self.assertEqual(cases["skill_version"], version.group(1), "cases.json and SKILL.md disagree")
+
+    def test_listing_budget(self) -> None:
+        """S-6: the agent sees only description + when_to_use before loading; Claude Code cuts both
+        together at 1,536 characters in its skill listing."""
+        text = (KIT / "skills/quality-adoption/SKILL.md").read_text(encoding="utf-8")
+        fm = text.split("\n---\n", 1)[0]
+        desc = re.search(r"(?m)^description: (.+)$", fm)
+        when = re.search(r"(?ms)^when_to_use: >-\n(.*?)\n(?=\S)", fm)
+        assert desc is not None
+        folded = " ".join(line.strip() for line in when.group(1).splitlines()) if when else ""
+        self.assertLessEqual(len(desc.group(1)) + len(folded), 1536)
+        self.assertNotIn(": ", desc.group(1), "a plain YAML scalar cannot hold ': '")
 
 
 if __name__ == "__main__":

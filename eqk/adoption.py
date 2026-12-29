@@ -19,7 +19,7 @@ from pathlib import Path
 
 from . import __version__
 from . import profiles as profiles_mod
-from .inspection import detect
+from .inspection import brought_message, brought_tools, detect
 from .util import UsageError, resolve_tool
 
 QUALITY_DIR = ".quality"
@@ -27,6 +27,23 @@ MANIFEST = f"{QUALITY_DIR}/applied.json"
 CONFIG = f"{QUALITY_DIR}/eqk.json"
 
 ALREADY_APPLIED = "eqk is already applied here (.quality/applied.json exists); run `eqk revert` first to change profile"
+
+# Detected configs that plan names as kept (tests and eqk's own file are not configs).
+_EXISTING_CONFIGS = (
+    ("ruff_config", "ruff config"),
+    ("mypy_config", "mypy config"),
+    ("pytest_config", "pytest config"),
+    ("tsconfig", "TypeScript config"),
+    ("eslint_config", "ESLint config"),
+    ("npm_test_script", "npm test script"),
+    ("markdownlint_config", "markdownlint config"),
+    ("vale_config", "Vale config"),
+    ("ci", "CI config"),
+    ("pre_commit", "pre-commit config"),
+)
+
+# Files whose config inspection names by section ("pyproject.toml [tool.ruff]").
+_SECTIONED = ("pyproject.toml ", "setup.cfg ", "tox.ini ", "package.json ")
 
 RUN_OUTPUT_DIRS = ("evidence", "reports", "cache")
 
@@ -93,13 +110,22 @@ def quality_dir_safe(root: Path) -> tuple[bool, str]:
     return True, "no symlinks in .quality"
 
 
-def build_plan(root: Path, profile_id: str) -> dict:
+def build_plan(root: Path, profile_id: str, repo_tools: bool = True, use_repo_tools: bool = False) -> dict:
+    """What apply would create and keep, and which checks verify would run.
+
+    repo_tools False: the checks' tools as `verify --no-repo-tools` finds them (T-2).
+    use_repo_tools: as `verify --use-repo-tools`; without it, a repository that brings its own
+    tools gets no check run (S-6).
+    """
+    if use_repo_tools and not repo_tools:
+        raise UsageError("--use-repo-tools and --no-repo-tools cannot be used together")
     prof = profiles_mod.load(profile_id)
     info = detect(root)
     actions: list[dict] = []
     warnings: list[str] = list(info.get("warnings", []))
 
-    if (root / MANIFEST).exists():
+    qdir_ok = quality_dir_safe(root)[0]  # G-7: read nothing through a crafted .quality (detect warns)
+    if qdir_ok and (root / MANIFEST).exists():
         warnings.append(ALREADY_APPLIED)
     if info["git"]["is_repo"] and info["git"]["dirty"]:
         warnings.append(
@@ -138,21 +164,41 @@ def build_plan(root: Path, profile_id: str) -> dict:
         )
 
     for rel, content, reason in desired:
-        if (root / rel).exists():
+        if (qdir_ok or not rel.startswith(f"{QUALITY_DIR}/")) and (root / rel).exists():
             actions.append({"op": "keep", "path": rel, "reason": "file already exists; eqk never overwrites"})
         else:
             actions.append({"op": "create", "path": rel, "reason": reason, "content": content})
 
-    for key in ("ci", "pre_commit"):
-        for f in info["configs"].get(key, []):
+    # Every existing config eqk detected, so the user hears that each one stays as it is. "path" is
+    # always a file (D-8): a section such as [tool.ruff] goes in the reason, a script's text nowhere.
+    kept: dict[str, list[str]] = {}
+    for key, label in _EXISTING_CONFIGS:
+        for found in info["configs"].get(key, []):
+            path, where = found, ""
+            if found.startswith(_SECTIONED):  # e.g. "pyproject.toml [tool.ruff]"
+                path, where = found.split(" ", 1)
+                if key == "npm_test_script":
+                    where = "scripts.test"  # not the script itself: that is the repository's text
+            kept.setdefault(path, []).append(f"{label} ({where})" if where else label)
+    named = {a["path"] for a in actions}
+    for path, what in kept.items():
+        if path not in named:
             actions.append(
-                {"op": "keep", "path": f, "reason": f"existing {key.replace('_', '-')} config; eqk does not modify it"}
+                {"op": "keep", "path": path, "reason": f"existing {', '.join(what)}; eqk does not modify it"}
             )
 
+    brought = brought_tools(root, info["git"]["is_repo"]) if repo_tools else []
+    blocked = bool(brought) and not use_repo_tools
+    if blocked:
+        warnings.append(
+            f"`eqk verify` will run no check: {brought_message(brought)}. Choose `--no-repo-tools` (tools from "
+            "PATH; the tests still run the repository's code) or `--use-repo-tools` (runs the repository's own "
+            "tools as well)"
+        )
     checks = []
     for c in prof["checks"]:
         ok, why = check_applicability(c, info)
-        path, source = resolve_tool(c["tool"], root)
+        path, source = resolve_tool(c["tool"], root, repo_tools)
         checks.append(
             {
                 "id": c["id"],
@@ -163,11 +209,13 @@ def build_plan(root: Path, profile_id: str) -> dict:
                 "tool_found": path is not None,
                 "tool_source": source,
                 "install_hint": None if path or not ok else c.get("install_hint"),
+                "blocked": blocked and ok,
             }
         )
         if ok and path is None:
+            where = "" if repo_tools else " on PATH outside the repository (--no-repo-tools)"
             warnings.append(
-                f"{c['id']}: tool '{c['tool']}' not found; verify will report it as unavailable "
+                f"{c['id']}: tool '{c['tool']}' not found{where}; verify will report it as unavailable "
                 f"(not passed). Install: {c.get('install_hint')}"
             )
     return {
@@ -189,6 +237,8 @@ def render_plan(plan: dict) -> str:
     lines += ["", "Checks `eqk verify` will run:"]
     for c in plan["checks"]:
         state = "skip (n/a)" if not c["applicable"] else ("ready" if c["tool_found"] else "TOOL MISSING")
+        if c.get("blocked"):
+            state = "BLOCKED"
         lines.append(f"  - {c['id']:<18} {'gate' if c['gate'] else 'info':4}  {state:12} {c['reason']}")
     if plan["warnings"]:
         lines += ["", "Warnings:"] + [f"  ! {w}" for w in plan["warnings"]]
