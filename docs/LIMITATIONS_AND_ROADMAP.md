@@ -33,6 +33,12 @@
   a repository that brings its own tools unless the user chooses a flag; that protects only runs that go
   through eqk, not an agent that runs the tests itself, nor a repository whose only payload is a
   `conftest.py` (nothing tells eqk it is untrusted).
+  In the S-6 evals on CLI 2.1.345 the skill loaded on the S-6 prompt in every valid E1/E2 run with either tested variant,
+  and a broader candidate description, not adopted, also loaded it for development-loop requests such as running one test
+  ([results](https://github.com/HankHub777/engineering-quality-kit/blob/cf46aade3822db55cb13484b1ecc8a414c13fef5/docs/reviews/skill-evals/s6/runs/README.md)). The optional
+  [eqk-guard](../plugins/eqk-guard/README.md) plugin asks before an agent runs such commands itself, in a
+  repository that brings its own tools. It is opt-in, fails open (with a message to the user), does not cover
+  Windows, and does not see a repository whose only payload is a `conftest.py`.
 - `revert` removes a scaffolded file (`ruff.toml`, `.markdownlint.jsonc`) only if it matches content
   that some eqk version wrote: the current template, or an earlier one listed in
   `adoption.EARLIER_CONTENT` (a test fails when a template changes without that entry, R-15).

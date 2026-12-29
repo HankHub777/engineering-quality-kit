@@ -58,7 +58,7 @@ jobs:
       - name: Tests
         run: |
           set -o pipefail
-          python -m unittest -v tests.test_unit tests.test_acceptance 2>&1 | tee "$RUNNER_TEMP/unittest.txt"
+          python -m unittest -v tests.test_unit tests.test_acceptance tests.test_eqk_guard 2>&1 | tee "$RUNNER_TEMP/unittest.txt"
           skips=$(grep -E "\.\.\. skipped" "$RUNNER_TEMP/unittest.txt" || true)
           other=$([ "$RUNNER_OS" = "Windows" ] && echo POSIX || echo Windows)
           skips=$(printf '%s\n' "$skips" | grep -v "skipped 'needs $other" || true)
@@ -70,9 +70,9 @@ jobs:
 
       - name: Lint, format, types
         run: |
-          ruff check eqk tests
+          ruff check eqk tests plugins
           ruff format --check eqk tests
-          mypy eqk tests
+          mypy eqk tests plugins
 
       - name: Self-check
         run: |
