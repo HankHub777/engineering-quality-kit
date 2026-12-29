@@ -1,0 +1,23 @@
+{
+  "name": "engineering-quality-kit",
+  "description": "Quality checks that never report what did not run: the eqk skill, and an optional guard.",
+  "owner": {
+    "name": "HankHub777",
+    "url": "https://github.com/HankHub777"
+  },
+  "plugins": [
+    {
+      "name": "eqk",
+      "source": "./skills/quality-adoption",
+      "version": "0.1.10",
+      "description": "Skill: add, check or remove lint, type and test quality gates with engineering-quality-kit (eqk). Needs the eqk command, which is installed separately.",
+      "homepage": "https://github.com/HankHub777/engineering-quality-kit",
+      "license": "Apache-2.0"
+    },
+    {
+      "name": "eqk-guard",
+      "source": "./plugins/eqk-guard",
+      "description": "Optional hook for macOS and Linux: asks before Claude runs tests or repository tools in a repository that brings its own tool executables. Not a sandbox."
+    }
+  ]
+}

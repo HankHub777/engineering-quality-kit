@@ -37,6 +37,28 @@ when you are inside a repository you do not trust**: without it, Python looks fo
 the current folder first and can run files from that repository before eqk starts. On an
 unsupported Python, `python -m eqk` stops with exit 4 and says so.
 
+### Claude Code plugins
+
+Two optional plugins, for use with Claude Code:
+
+```bash
+claude plugin marketplace add HankHub777/engineering-quality-kit
+```
+
+```bash
+claude plugin install eqk@engineering-quality-kit
+```
+
+```bash
+claude plugin install eqk-guard@engineering-quality-kit
+```
+
+- `eqk` is the [skill](skills/quality-adoption/SKILL.md). It needs the `eqk` command from above. If you copied the
+  skill folder by hand before, remove that copy. The folder still works on its own in other tools that read
+  Agent Skills.
+- `eqk-guard` is a [hook](plugins/eqk-guard/README.md) for macOS and Linux. It asks before Claude runs tests or
+  repository tools in a repository that brings its own tool executables. It is not a sandbox.
+
 ## Quick start
 
 ```bash
@@ -101,7 +123,9 @@ manifest `.quality/applied.json`.
 ```text
 eqk/                CLI (inspect, plan, apply, verify, revert), profiles/, templates/
 schema/             quality-result.v0.2.schema.json — the data contract (v0.1: reports of eqk 0.1.x)
-skills/quality-adoption/   Agent Skill + eval cases
+skills/quality-adoption/   Agent Skill + eval cases (also the `eqk` plugin)
+plugins/eqk-guard/  optional Claude Code hook
+.claude-plugin/     marketplace file that lists both plugins
 examples/           python-new, python-existing, typescript-web, docs-basic
 tests/              unit + P0 acceptance tests (real tools, temp git repos)
 scripts/poc_evidence.py    regenerates docs/poc-evidence/
@@ -111,7 +135,7 @@ docs/               ADRs, tool survey, PoC report, limitations, roadmap
 ## Running the tests
 
 ```bash
-python -m unittest -v tests.test_unit tests.test_acceptance
+python -m unittest -v tests.test_unit tests.test_acceptance tests.test_eqk_guard
 ```
 
 Acceptance tests need ruff, pytest, mypy, tsc, node/npm and markdownlint-cli2 on
