@@ -1,4 +1,4 @@
-"""eqk S-6 guard: a Claude Code PreToolUse hook for the Bash tool (proof of concept).
+"""eqk guard: a Claude Code PreToolUse hook for the Bash tool (issue S-6).
 
 It answers "ask" only when both hold:
   (a) the command runs something from the quality-check family that executes repository code
@@ -10,8 +10,10 @@ It answers "ask" only when both hold:
       a "ruff" or "vale" that is a script, or a command the project itself declares).
 Otherwise it prints nothing, and Claude Code's normal permission flow applies.
 
-It fails open: any exception, timeout or malformed input ends with exit 0, no output, and one line
-in $CLAUDE_PLUGIN_DATA/eqk-guard.log when that is set. It never answers "deny" or "allow".
+It fails open: after any exception, timeout or malformed input it exits 0 with no decision, and adds
+one line to $CLAUDE_PLUGIN_DATA/eqk-guard.log when that is set. If the command looked like one it
+should have checked, it also tells the user, with a "systemMessage" (notice). It never answers "deny"
+or "allow".
 
 Run it only through eqk-guard.sh (fixed PATH, trusted python3, -I -S). Python 3.9+, stdlib only.
 It never imports or executes anything from the repository; git runs from fixed system folders with
@@ -23,6 +25,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import signal
 import sys
@@ -75,6 +78,14 @@ TOOL_DIRS = ((".venv",), ("venv",), ("node_modules", ".bin"))
 NATIVE_TOOLS = ("ruff", "vale")  # compiled programs: a script under one of these names is another program
 SCRIPT_SUFFIXES = (".cmd", ".bat", ".ps1", ".sh", ".py")
 TOOL_BIN = ((".venv", "bin"), (".venv", "Scripts"), ("venv", "bin"), ("venv", "Scripts"), ("node_modules", ".bin"))
+
+# Words that make a command worth a notice when it could not be checked. Broader than the
+# classification on purpose. The launcher has the same list as shell patterns (a test compares them).
+MENTIONS = (
+    "pytest", "py.test", "unittest", "tox", "nox", "mypy", "eslint", "markdownlint", "jest", "vitest",
+    "mocha", "npx", "npm", "yarn", "bun", "eqk", "venv", "node_modules",
+)
+MENTION_RE = re.compile("|".join(re.escape(w) for w in MENTIONS), re.IGNORECASE)
 
 SEP_CHARS = set(";&|()\n")
 REDIR_CHARS = set("<>")
@@ -553,6 +564,38 @@ def reason_for(hits: list[Hit], root: str, tools: list[str], conftests: list[str
     )
 
 
+def notice(why: str) -> dict:
+    """Output that decides nothing and tells the user the guard did not check this command."""
+    return {
+        "systemMessage": (
+            f"eqk-guard did not check this command: {why}. Claude Code's normal permissions apply, so it "
+            f"may run without a question. Details are in eqk-guard.log in the plugin's data folder."
+        )
+    }
+
+
+def brought_tools(root: str) -> tuple[list[str], list[str]]:
+    """(tools the repository brings, tracked conftest.py files)."""
+    tools, conftests = strong_signal(tracked(root))
+    return tools + [t for t in suspect_tools(root) if t not in tools], conftests
+
+
+def unreadable(command: str, cwd: str, exc: Exception) -> dict | None:
+    """A command the guard cannot split. Common and harmless (an apostrophe in a heredoc), so the user
+    hears of it only when it mentions a checked command and the repository brings its own tools."""
+    log(f"{type(exc).__name__}: {exc}; no decision")
+    if not MENTION_RE.search(command):
+        return None
+    root = find_root(cwd)
+    if root is None or not brought_tools(root)[0]:
+        return None
+    return notice("it could not read the command, and this repository brings its own tools")
+
+
+class InScope(Exception):
+    """Checking failed after the command was found to be in scope."""
+
+
 def decide(payload: dict) -> dict | None:
     """The hook output for one PreToolUse payload, or None for no decision."""
     # The Bash matcher also routes other tools' shell commands here (Monitor, from v2.1.314):
@@ -564,9 +607,22 @@ def decide(payload: dict) -> dict | None:
     cwd = payload.get("cwd")
     if not isinstance(command, str) or not isinstance(cwd, str) or not os.path.isabs(cwd):
         raise ValueError("missing tool_input.command or absolute cwd")
-    hits = classify(command, cwd, os.environ.get("EQK_GUARD_USER_PATH", ""))
+    try:
+        hits = classify(command, cwd, os.environ.get("EQK_GUARD_USER_PATH", ""))
+    except ValueError as exc:
+        return unreadable(command, cwd, exc)
     if not hits:
         return None
+    try:
+        return check(hits, cwd)
+    except _Timeout:
+        raise
+    except Exception as exc:
+        raise InScope(f"{type(exc).__name__}: {exc}") from exc
+
+
+def check(hits: list[Hit], cwd: str) -> dict | None:
+    """Ask when a repository these commands run in brings its own tools."""
     by_root: dict[str, list[Hit]] = {}
     for h in hits:
         start = h.cwd if os.path.isdir(h.cwd) else cwd
@@ -581,10 +637,12 @@ def decide(payload: dict) -> dict | None:
             continue  # a .venv outside this repository (e.g. the user's own tool install)
         by_root.setdefault(root, []).append(h)
     for root, rhits in by_root.items():
-        tools, conftests = strong_signal(tracked(root))
-        tools = tools + [t for t in suspect_tools(root) if t not in tools]
-        if tools:
-            log(f"ask repo={root} kinds={','.join(sorted({h.kind for h in rhits}))}")
+        tools, conftests = brought_tools(root)
+        kinds = ",".join(sorted({h.kind for h in rhits}))
+        if not tools:
+            log(f"silent repo={root} kinds={kinds}")  # usage.py counts these against the asks
+        else:
+            log(f"ask repo={root} kinds={kinds}")
             return {
                 "hookSpecificOutput": {
                     "hookEventName": "PreToolUse",
@@ -619,23 +677,34 @@ def _alarm(signum, frame):  # noqa: ARG001
 
 
 def main() -> int:
+    subject = ""  # what is known of the command, to decide whether a failure is worth a notice
+    out = None
     try:
         if hasattr(signal, "SIGALRM"):
             signal.signal(signal.SIGALRM, _alarm)
             signal.alarm(WATCHDOG_SECONDS)
         raw = sys.stdin.buffer.read()
+        subject = raw.decode("utf-8", "replace")
         payload = json.loads(raw.decode("utf-8"))
         if not isinstance(payload, dict):
             raise ValueError("input is not a JSON object")
+        tool_input = payload.get("tool_input")
+        if isinstance(tool_input, dict) and isinstance(tool_input.get("command"), str):
+            subject = tool_input["command"]
         out = decide(payload)
         if hasattr(signal, "SIGALRM"):
             signal.alarm(0)
-        if out is not None:
-            sys.stdout.write(json.dumps(out) + "\n")
     except _Timeout:
         log(f"timed out after {WATCHDOG_SECONDS}s; no decision")
+        out = notice("it took too long") if MENTION_RE.search(subject) else None
+    except InScope as exc:
+        log(f"{exc}; no decision")
+        out = notice("it hit an error")
     except Exception as exc:  # fail open
         log(f"{type(exc).__name__}: {exc}; no decision")
+        out = notice("it hit an error") if MENTION_RE.search(subject) else None
+    if out is not None:
+        sys.stdout.write(json.dumps(out) + "\n")
     return 0
 
 

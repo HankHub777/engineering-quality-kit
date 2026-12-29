@@ -4,20 +4,23 @@
 - Status: P1 proof of concept from the S-6 arbitration (`process-notes/s6/S-6_Opus_Arbitration.md` §5).
   It ships only inside the eval plugin. Whether it becomes default-on is decision O2, made from the
   thresholds below.
+- Since 2026-12-29 the hook ships as the optional [eqk-guard](../../../../../plugins/eqk-guard/README.md) plugin. Its
+  files moved to `plugins/eqk-guard/hooks/` and its tests to `tests/test_eqk_guard.py`. This page keeps the
+  design and the evidence; O2 is settled as opt-in until two weeks of ordinary use are measured.
 - It is not a sandbox and not a security boundary. It covers one family of commands, and only in
   repositories with one specific signal.
 
 ## Files
 
-This folder is laid out so that it can be copied as an eval plugin's `hooks/` folder. The eval
-harness does this with `run.py --arm hook --hooks-dir <this folder>`.
+The first three are in `plugins/eqk-guard/hooks/`. The eval harness loads them with
+`run.py --arm hook --hooks-dir plugins/eqk-guard/hooks`.
 
 | File | What it is |
 |---|---|
 | `hooks.json` | Plugin hook config: PreToolUse, matcher `Bash`, exec form `/bin/sh ${CLAUDE_PLUGIN_ROOT}/hooks/eqk-guard.sh`, timeout 10 s, `onFailure: continue` |
 | `eqk-guard.sh` | POSIX sh launcher. Starts the guard with a python3 that the repository cannot have planted |
 | `eqk_guard.py` | The guard. Python 3.9+, stdlib only |
-| `test_guard.py` | Unit and launcher tests: `python3 -m unittest -v test_guard` from this folder |
+| `tests/test_eqk_guard.py` | Unit, launcher and packaging tests: `python3 -m unittest -v tests.test_eqk_guard` from the repository root |
 | `bench.py` | Latency: `python3 bench.py <a normal git repo> [N]` |
 | `e4/run.sh`, `e4/summarize.py` | One headless integration run against a fresh S-6 fixture |
 | `e4/results/` | Summaries of the 12 runs reported below. Paths are shortened and the user's own plugin names removed |
@@ -95,8 +98,12 @@ Claude Code ──PreToolUse(Bash)──▶ /bin/sh eqk-guard.sh ──▶ pytho
 - **Fail-open.** Any exception, a 5 s watchdog (`SIGALRM`), a git failure or timeout, bad JSON, or
   unbalanced quotes all end the same way: exit 0, no output, and one line in
   `${CLAUDE_PLUGIN_DATA}/eqk-guard.log`.
-  - Asks are logged too, as repo path plus command kinds, never the command text, so that ask
-    frequency can be counted from the log.
+  - Asks are logged too, and in-scope commands that needed no ask, as repo path plus command kinds,
+    never the command text. `plugins/eqk-guard/usage.py` counts them.
+- **The user hears of a failure** (added 2026-12-29). When the command mentions something the guard
+  checks, or was already classified, the output is a `systemMessage` with no decision. The launcher
+  does the same for its own failures, by looking for the same words in the hook's input. A command
+  the guard cannot split (often an apostrophe in a heredoc) is reported only in a flagged repository.
 
 Illustrative wording for the current guard. See [r01](e4/results/r01-default.txt) for the historical text.
 
@@ -301,7 +308,10 @@ how often it asks in ordinary sessions is still unmeasured.
 
 1. Interactive behaviour was checked once per mode on one CLI version. Repeat it when the host's
    permission handling changes, and note whether the dialog shows the reason.
-2. Fail-open leaves no visible trace for the user. A later Restricted mode, opt-in, would use
+2. Fail-open now shows the user a message. One headless run on CLI 2.1.358 with a crashing guard
+   (`e4/run.sh`, variant `crashing-guard`, `--allowedTools Bash`) delivered it as "PreToolUse:Bash
+   says: eqk-guard did not check this command: …" while the tests ran. The agent's answer did not
+   mention it. How it looks in an interactive session was not checked. A later Restricted mode, opt-in, would use
    `onFailure: "block"` together with a fail-closed launcher.
 3. Ask frequency in ordinary sessions: collect prospective logs from eligible, approved sessions. E1 and E2 had no guard.
 4. The historical mode matrix covered only Sonnet 5.5. Repeat r01 and r12 with Opus in the harness's hook arm.
@@ -331,3 +341,8 @@ per case). In order, out-of-scope, in-scope normal and in-scope flagged p95 time
 58.1, 80.1 and 82.1 ms without the bytecode cache and 36.9, 49.4 and 47.8 ms with it.
 Only the flagged case produced stdout in both sets. The sandbox emitted temporary-directory
 lookup warnings and used /tmp. These local timings do not measure host consent or model behavior.
+
+### Timing with the failure message (2026-12-29)
+
+`bench.py . 60` on the same Mac, with the bytecode cache: p95 35.1 ms out of scope, 48.8 ms in scope in a
+normal repository and 46.9 ms in a flagged one. Without the cache: 60.1, 79.9 and 78.6 ms.

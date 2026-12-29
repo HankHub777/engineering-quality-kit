@@ -25,6 +25,8 @@ eqk = ["profiles/*.json", "templates/*"]
 target-version = "py311"
 line-length = 120
 extend-exclude = ["examples"]
+# The guard runs on the system python3, which is 3.9 on macOS.
+per-file-target-version = { "plugins/**" = "py39" }
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "B", "UP"]

@@ -20,7 +20,8 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-LAUNCHER = os.path.join(HERE, "eqk-guard.sh")
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(HERE)))))
+LAUNCHER = os.path.join(REPO, "plugins", "eqk-guard", "hooks", "eqk-guard.sh")
 DATA = ""  # CLAUDE_PLUGIN_DATA for the runs; empty: unset (no bytecode cache)
 
 

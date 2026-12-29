@@ -1,0 +1,11 @@
+{
+  "name": "eqk-guard",
+  "version": "0.1.0",
+  "description": "Optional hook for macOS and Linux: asks before Claude runs tests or repository tools in a repository that brings its own tool executables. Not a sandbox.",
+  "author": {
+    "name": "HankHub777",
+    "url": "https://github.com/HankHub777"
+  },
+  "homepage": "https://github.com/HankHub777/engineering-quality-kit/tree/main/plugins/eqk-guard",
+  "license": "Apache-2.0"
+}

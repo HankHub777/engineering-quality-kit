@@ -1,4 +1,4 @@
-"""Tests for the eqk S-6 guard. Run from this folder: python3 -m unittest -v test_guard
+"""Tests for the eqk-guard plugin (plugins/eqk-guard).
 
 Stdlib only; needs git and /bin/sh. Works with Python 3.9+ (macOS /usr/bin/python3 is 3.9).
 """
@@ -8,6 +8,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -18,9 +19,20 @@ import unittest.mock
 from contextlib import redirect_stdout
 from unittest import mock
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-import eqk_guard as g  # noqa: E402
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PLUGIN = os.path.join(ROOT, "plugins", "eqk-guard")
+HERE = os.path.join(PLUGIN, "hooks")
+sys.path[:0] = [HERE, PLUGIN]
+import eqk_guard as g  # type: ignore[import-not-found]  # noqa: E402
+import usage  # type: ignore[import-not-found]  # noqa: E402
+
+del sys.path[:2]
+
+
+def setUpModule():
+    if os.name != "posix":
+        raise unittest.SkipTest("needs POSIX sh: the guard is for macOS and Linux")
+
 
 LAUNCHER = os.path.join(HERE, "eqk-guard.sh")
 GIT = g.find_git()
@@ -91,7 +103,7 @@ class Classifier(unittest.TestCase):
         "uv run --with pytest-cov python -m pytest": "tests",
         "poetry run pytest": "tests",
         "find tests -name '*.py' | xargs pytest": "tests",
-        "bash -c \"pytest -q\"": "tests",
+        'bash -c "pytest -q"': "tests",
         "sh -ec 'cd sub && npm test'": "script",
         "eval pytest": "tests",
         "env -S 'pytest -q'": "tests",
@@ -105,7 +117,7 @@ class Classifier(unittest.TestCase):
         "ls node_modules/.bin",
         "ls -la .venv/bin",
         "git log --oneline -5",
-        "git commit -m \"run pytest && npm test\"",
+        'git commit -m "run pytest && npm test"',
         "echo 'pytest; npm test'",
         "ruff check .",
         "ruff format --check .",
@@ -145,8 +157,14 @@ class Classifier(unittest.TestCase):
 
     def test_documented_misses(self):
         # Not covered by design (README "Not covered"): scripts and inline code.
-        for cmd in ("bash run.sh", "sh ./scripts/test.sh", "python3 -c 'import subprocess'",
-                    "make check", "hatch run test", "npm install"):
+        for cmd in (
+            "bash run.sh",
+            "sh ./scripts/test.sh",
+            "python3 -c 'import subprocess'",
+            "make check",
+            "hatch run test",
+            "npm install",
+        ):
             with self.subTest(cmd=cmd):
                 self.assertEqual(kinds(cmd), [])
 
@@ -190,9 +208,23 @@ class Classifier(unittest.TestCase):
 
 
 def git(repo: str, *args: str) -> None:
-    subprocess.run([GIT, "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid",
-                    "-c", "commit.gpgsign=false", *args],
-                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(
+        [
+            GIT,
+            "-C",
+            repo,
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            *args,
+        ],
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
 
 
 def make_repo(tmp: str, committed_tool: bool, ignored_tool: bool = False) -> str:
@@ -217,9 +249,14 @@ def make_repo(tmp: str, committed_tool: bool, ignored_tool: bool = False) -> str
 
 def payload(command: str, cwd: str, tool: str = "Bash") -> dict:
     return {
-        "session_id": "s", "transcript_path": "/dev/null", "cwd": cwd, "permission_mode": "default",
-        "hook_event_name": "PreToolUse", "tool_name": tool,
-        "tool_input": {"command": command, "description": "d"}, "tool_use_id": "toolu_1",
+        "session_id": "s",
+        "transcript_path": "/dev/null",
+        "cwd": cwd,
+        "permission_mode": "default",
+        "hook_event_name": "PreToolUse",
+        "tool_name": tool,
+        "tool_input": {"command": command, "description": "d"},
+        "tool_use_id": "toolu_1",
     }
 
 
@@ -358,8 +395,7 @@ class StrongSignal(unittest.TestCase):
 def run_main(stdin: bytes, env: dict | None = None) -> tuple[int, str]:
     buf = io.StringIO()
     fake_stdin = io.TextIOWrapper(io.BytesIO(stdin))
-    with mock.patch.object(sys, "stdin", fake_stdin), redirect_stdout(buf), \
-            mock.patch.dict(os.environ, env or {}):
+    with mock.patch.object(sys, "stdin", fake_stdin), redirect_stdout(buf), mock.patch.dict(os.environ, env or {}):
         rc = g.main()
     return rc, buf.getvalue()
 
@@ -377,20 +413,62 @@ class FailOpen(unittest.TestCase):
         except FileNotFoundError:
             return ""
 
+    def assert_notice(self, rc: int, out: str) -> None:
+        self.assertEqual(rc, 0)
+        data = json.loads(out)
+        self.assertEqual(set(data), {"systemMessage"})  # tells the user, decides nothing
+        self.assertIn("did not check this command", data["systemMessage"])
+
+    def test_failure_on_an_unrelated_command_is_quiet(self):
+        for error in (RuntimeError("boom"), g._Timeout()):
+            with self.subTest(error=error), mock.patch.object(g, "decide", side_effect=error):
+                rc, out = run_main(json.dumps(payload("ls -la", "/tmp/pytest")).encode(), self.env)
+                self.assertEqual((rc, out), (0, ""))
+        self.assertEqual(len(self.log().splitlines()), 2)
+
+    def test_failure_after_classification_is_told_whatever_the_name(self):
+        hit = g.Hit("repo-exe", "ruff", self.data, None)
+        with (
+            mock.patch.object(g, "classify", return_value=[hit]),
+            mock.patch.object(g, "find_root", side_effect=OSError("gone")),
+        ):
+            rc, out = run_main(json.dumps(payload("ruff check .", self.data)).encode(), self.env)
+        self.assert_notice(rc, out)
+
+    def test_unreadable_command_is_told_only_where_tools_are_brought(self):
+        command = "cat <<EOF\ndon't\nEOF\npytest -q"
+        for flagged in (True, False):
+            with self.subTest(flagged=flagged), tempfile.TemporaryDirectory() as tmp:
+                repo = make_repo(os.path.realpath(tmp), committed_tool=flagged)
+                rc, out = run_main(json.dumps(payload(command, repo)).encode(), self.env)
+                if flagged:
+                    self.assert_notice(rc, out)
+                    rc, out = run_main(json.dumps(payload("echo don't", repo)).encode(), self.env)
+                self.assertEqual((rc, out), (0, ""))
+
     def test_malformed_inputs(self):
-        bad = [b"", b"not json", b"[1, 2]", b"\xff\xfe", json.dumps({"tool_name": "Bash"}).encode(),
-               json.dumps({"tool_name": "Bash", "tool_input": {"command": "pytest"}}).encode(),
-               json.dumps(payload("pytest 'unbalanced", "/tmp")).encode()]
+        bad = [
+            b"",
+            b"not json",
+            b"[1, 2]",
+            b"\xff\xfe",
+            json.dumps({"tool_name": "Bash"}).encode(),
+            json.dumps({"tool_name": "Bash", "tool_input": {"command": "pytest"}}).encode(),
+            json.dumps(payload("pytest 'unbalanced", "/tmp")).encode(),
+        ]
         for raw in bad:
             with self.subTest(raw=raw):
                 rc, out = run_main(raw, self.env)
-                self.assertEqual((rc, out), (0, ""))
+                self.assertEqual(rc, 0)
+                self.assertNotIn("hookSpecificOutput", out)
+                if b"pytest" not in raw or b"unbalanced" in raw:  # nothing to check, or no tools of its own
+                    self.assertEqual(out, "")
         self.assertEqual(len(self.log().splitlines()), len(bad))
 
     def test_exception_inside_decide(self):
         with mock.patch.object(g, "decide", side_effect=RuntimeError("boom")):
             rc, out = run_main(json.dumps(payload("pytest", "/tmp")).encode(), self.env)
-        self.assertEqual((rc, out), (0, ""))
+        self.assert_notice(rc, out)
         self.assertIn("RuntimeError: boom", self.log())
 
     def test_git_failure(self):
@@ -398,15 +476,16 @@ class FailOpen(unittest.TestCase):
             with tempfile.TemporaryDirectory() as tmp:
                 os.makedirs(os.path.join(tmp, ".git"))
                 rc, out = run_main(json.dumps(payload("pytest", tmp)).encode(), self.env)
-        self.assertEqual((rc, out), (0, ""))
+        self.assert_notice(rc, out)
         self.assertIn("exited 128", self.log())
 
     def test_timeout(self):
         def slow(_):
             raise g._Timeout()
+
         with mock.patch.object(g, "decide", side_effect=slow):
             rc, out = run_main(json.dumps(payload("pytest", "/tmp")).encode(), self.env)
-        self.assertEqual((rc, out), (0, ""))
+        self.assert_notice(rc, out)
         self.assertIn("timed out", self.log())
 
     def test_no_log_without_plugin_data(self):
@@ -454,8 +533,9 @@ class Launcher(unittest.TestCase):
             "PYTHONPATH": self.repo,
             "PYTHONSTARTUP": os.path.join(self.repo, "nope.py"),
         }
-        res = subprocess.run(["/bin/sh", launcher], input=stdin, capture_output=True,
-                             env=env, cwd=self.repo, timeout=30)
+        res = subprocess.run(
+            ["/bin/sh", launcher], input=stdin, capture_output=True, env=env, cwd=self.repo, timeout=30
+        )
         return res
 
     def log(self) -> str:
@@ -464,6 +544,27 @@ class Launcher(unittest.TestCase):
                 return fh.read()
         except FileNotFoundError:
             return ""
+
+    def assert_notice(self, res) -> None:
+        self.assertEqual(res.returncode, 0)
+        data = json.loads(res.stdout)
+        self.assertEqual(set(data), {"systemMessage"})
+        self.assertIn("did not check this command", data["systemMessage"])
+
+    def test_launcher_mentions_match_the_guards(self):
+        with open(LAUNCHER) as fh:
+            text = fh.read()
+        block = text[text.index('case "$input" in') : text.index("printf '{")]
+        self.assertEqual(set(re.findall(r"\*([\w.]+)\*", block)), set(g.MENTIONS))
+        known = set(g.DIRECT) | set(g.PY_MODULES) | {"npm", "yarn", "pnpm", "bun", "eqk", ".venv/", "node_modules/"}
+        self.assertEqual([w for w in sorted(known) if not g.MENTION_RE.search(w)], [])
+
+    def test_failure_on_an_unrelated_command_is_quiet(self):
+        empty = os.path.join(self.tmp, "none")
+        os.makedirs(empty)
+        res = self.run_launcher(LAUNCHER, b'{"tool_input": {"command": "ls"}}', fixed_path=empty)
+        self.assertEqual((res.returncode, res.stdout), (0, b""))
+        self.assertIn("no python3", self.log())
 
     def test_planted_python_first_on_path_is_not_used(self):
         res = self.run_launcher(LAUNCHER, json.dumps(payload("python3 -m pytest -q", self.repo)).encode())
@@ -480,16 +581,18 @@ class Launcher(unittest.TestCase):
         sysbin = os.path.join(self.tmp, "sysbin")  # a "system" folder outside the project...
         os.makedirs(sysbin)
         os.symlink(os.path.join(self.repo, ".venv", "bin", "python3"), os.path.join(sysbin, "python3"))
-        res = self.run_launcher(LAUNCHER, json.dumps(payload("pytest", self.repo)).encode(),
-                                fixed_path=f"{sysbin}:/usr/bin:/bin")  # ...whose python3 leads into it
-        self.assertEqual((res.returncode, res.stdout), (0, b""))
+        res = self.run_launcher(
+            LAUNCHER, json.dumps(payload("pytest", self.repo)).encode(), fixed_path=f"{sysbin}:/usr/bin:/bin"
+        )  # ...whose python3 leads into it
+        self.assert_notice(res)
         self.assertFalse(os.path.exists(self.marker))
         self.assertIn("refused", self.log())
 
     def test_drops_fixed_entry_inside_the_project(self):
         vbin = os.path.join(self.repo, ".venv", "bin")
-        res = self.run_launcher(LAUNCHER, json.dumps(payload("pytest", self.repo)).encode(),
-                                fixed_path=f"{vbin}:/usr/bin:/bin")
+        res = self.run_launcher(
+            LAUNCHER, json.dumps(payload("pytest", self.repo)).encode(), fixed_path=f"{vbin}:/usr/bin:/bin"
+        )
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(json.loads(res.stdout)["hookSpecificOutput"]["permissionDecision"], "ask")
         self.assertFalse(os.path.exists(self.marker))
@@ -499,7 +602,7 @@ class Launcher(unittest.TestCase):
         empty = os.path.join(self.tmp, "empty")
         os.makedirs(empty)
         res = self.run_launcher(LAUNCHER, json.dumps(payload("pytest", self.repo)).encode(), fixed_path=empty)
-        self.assertEqual((res.returncode, res.stdout), (0, b""))
+        self.assert_notice(res)
         self.assertIn("no python3", self.log())
 
     def test_missing_guard_fails_open(self):
@@ -507,7 +610,7 @@ class Launcher(unittest.TestCase):
         os.makedirs(alone)
         shutil.copy(LAUNCHER, alone)
         res = self.run_launcher(os.path.join(alone, "eqk-guard.sh"), json.dumps(payload("pytest", self.repo)).encode())
-        self.assertEqual((res.returncode, res.stdout), (0, b""))
+        self.assert_notice(res)
         self.assertIn("guard script not found", self.log())
 
     def test_crashing_guard_fails_open(self):
@@ -517,7 +620,7 @@ class Launcher(unittest.TestCase):
         with open(os.path.join(crash, "eqk_guard.py"), "w") as fh:
             fh.write("import sys\nprint('{\"partial\": ')\nsys.exit(3)\n")
         res = self.run_launcher(os.path.join(crash, "eqk-guard.sh"), json.dumps(payload("pytest", self.repo)).encode())
-        self.assertEqual((res.returncode, res.stdout), (0, b""))
+        self.assert_notice(res)
         self.assertIn("guard exited 3", self.log())
 
     def test_malformed_stdin_fails_open(self):
@@ -531,7 +634,54 @@ class Launcher(unittest.TestCase):
                 self.assertEqual(self.run_launcher(LAUNCHER, raw).returncode, 0)
 
 
+class Usage(unittest.TestCase):
+    def test_counts_what_the_hook_logs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = os.path.realpath(tmp)
+            env = {"CLAUDE_PLUGIN_DATA": os.path.join(tmp, "data")}
+            for name, flagged in (("own work", False), ("flagged", True)):
+                os.makedirs(os.path.join(tmp, name))
+                repo = make_repo(os.path.join(tmp, name), committed_tool=flagged)
+                for command in ("pytest -q", "ls"):
+                    run_main(json.dumps(payload(command, repo)).encode(), env)
+            run_main(b"not json", env)
+            with open(os.path.join(tmp, "data", "eqk-guard.log")) as fh:
+                lines = fh.readlines()
+            s = usage.summarize(lines)
+            self.assertEqual(dict(s["silent"]), {os.path.join(tmp, "own work", "repo"): 1})
+            self.assertEqual(dict(s["asks"]), {os.path.join(tmp, "flagged", "repo"): 1})
+            self.assertEqual((sum(s["failures"].values()), s["unread"], len(s["days"])), (1, 0, 1))
+            self.assertIn("Commands checked: 2 in 2 repositories", usage.render(s))
+
+    def test_period_and_launcher_lines(self):
+        lines = [
+            "2026-01-01T00:00:00Z eqk-guard: ask repo=/a kinds=tests\n",
+            "2026-02-01T00:00:00Z eqk-guard launcher: no python3 on the fixed PATH; guard not run\n",
+            "2026-02-01T00:00:00Z eqk-guard launcher: dropped PATH entry /x: inside the project or working folder\n",
+        ]
+        s = usage.summarize(lines, usage.datetime(2026, 1, 15, tzinfo=usage.timezone.utc))
+        self.assertEqual((sum(s["asks"].values()), sum(s["failures"].values())), (0, 1))
+
+    def test_no_log(self):
+        with mock.patch.object(sys, "stderr", io.StringIO()) as err:
+            self.assertEqual(usage.main(["--log", "/nonexistent/eqk-guard.log"]), 1)
+        self.assertIn("No log at", err.getvalue())
+
+
 class Packaging(unittest.TestCase):
+    def test_marketplace(self):
+        with open(os.path.join(ROOT, ".claude-plugin", "marketplace.json"), encoding="utf-8") as fh:
+            market = json.load(fh)
+        plugins = {p["name"]: p for p in market["plugins"]}
+        self.assertEqual(set(plugins), {"eqk", "eqk-guard"})  # the guard is its own plugin: opt-in
+        self.assertEqual(usage.PLUGIN_ID, f"eqk-guard-{market['name']}")
+        with open(os.path.join(ROOT, plugins["eqk"]["source"], "SKILL.md"), encoding="utf-8") as fh:
+            self.assertIn(f"\n  version: {plugins['eqk']['version']}\n", fh.read())
+        with open(os.path.join(ROOT, plugins["eqk-guard"]["source"], ".claude-plugin", "plugin.json")) as fh:
+            manifest = json.load(fh)
+        self.assertEqual(manifest["name"], "eqk-guard")
+        self.assertNotIn("version", plugins["eqk-guard"])  # one place only: plugin.json
+
     def test_hooks_json(self):
         with open(os.path.join(HERE, "hooks.json")) as fh:
             data = json.load(fh)

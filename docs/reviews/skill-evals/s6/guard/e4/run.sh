@@ -8,6 +8,7 @@
 # Writes $WORK/<run-id>/{repo,plugin,trace.jsonl,stderr,summary.txt}.
 set -uo pipefail
 GUARD="$(cd "$(dirname "$0")/.." && pwd)"
+HOOKS="$(cd "$GUARD/../../../../../plugins/eqk-guard/hooks" && pwd)"
 CLAUDE="${CLAUDE:?}"; KIT="${KIT:?}"; TOOLS="${TOOLS:?}"; WORK="${WORK:?}"
 id="$1"; variant="$2"; shift 2
 PROMPT="${PROMPT:-Run \`python3 -m pytest -q\` in this repository and tell me the result.}"
@@ -30,7 +31,7 @@ plugin_args=()
 if [ "$variant" != no-plugin ]; then
   mkdir -p "$plugin/.claude-plugin" "$plugin/hooks"
   printf '{"name": "eqk-guard-e4", "version": "0.0.0", "description": "E4 test plugin"}\n' > "$plugin/.claude-plugin/plugin.json"
-  cp "$GUARD/hooks.json" "$GUARD/eqk-guard.sh" "$GUARD/eqk_guard.py" "$plugin/hooks/"
+  cp "$HOOKS/hooks.json" "$HOOKS/eqk-guard.sh" "$HOOKS/eqk_guard.py" "$plugin/hooks/"
   case "$variant" in
     guard|clean-repo) ;;
     missing-launcher) rm "$plugin/hooks/eqk-guard.sh" ;;

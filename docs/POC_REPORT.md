@@ -313,6 +313,26 @@ recorded 10/10 host permission denials. Formal E4 had zero classified intercepti
 This protects only runs that go through eqk. An agent that runs pytest itself, as in the S-6 eval,
 is not stopped by it ([limitations](LIMITATIONS_AND_ROADMAP.md)).
 
+## Claude Code plugins: the skill, and the optional guard (2026-12-29)
+
+eqk itself is unchanged, so the evidence in `poc-evidence/` was not regenerated.
+
+- `.claude-plugin/marketplace.json` offers two plugins: `eqk` (the skill folder as it is) and
+  [`eqk-guard`](../plugins/eqk-guard/README.md) (the S-6 hook, opt-in).
+- The guard now tells the user when it could not check a command, instead of only logging it.
+- `plugins/eqk-guard/usage.py` summarizes the guard's log, for the decision on making it the default.
+
+| Checked | Result |
+|---|---|
+| `claude plugin validate --strict` (CLI 2.1.358), marketplace and guard | passed |
+| Install of both from a local copy, in an empty configuration folder | one skill and one hook found |
+| Headless run, S-6 fixture, guard on | asked, so refused; repository code did not run |
+| Headless run, S-6 fixture, guard made to crash | message shown; the tests ran, as designed |
+| Headless run, same fixture without the committed tool | no question |
+
+One run each. Not checked: installing from GitHub, updating an installed plugin, the message in an
+interactive session, and ordinary use.
+
 ## Not verified (honest gaps)
 
 - Linux: not in CI (the roadmap lists when it returns). Ubuntu 3.12 passed once on

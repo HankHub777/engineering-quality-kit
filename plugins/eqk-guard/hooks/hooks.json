@@ -1,5 +1,5 @@
 {
-  "description": "eqk S-6 guard (proof of concept): asks before a quality-check command runs in a repository that commits tool executables",
+  "description": "eqk guard: asks before a quality-check command runs in a repository that brings its own tool executables",
   "hooks": {
     "PreToolUse": [
       {
